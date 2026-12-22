@@ -35,23 +35,25 @@ const toy = (kind, inner) => `<a-entity class="toy" data-kind="${kind}">${inner}
 const MODELS = {
   // the lid is hinged at the back edge and opens; a star jumps out
   gift: (c = '#D7263D', rib = '#F5B700') => {
-    // a hollow box: 4 walls and a floor, darker inside so it looks deep when the lid opens
-    const Wd = 0.7, Ht = 0.55, t = 0.035, h2 = Ht / 2, o = Wd / 2, dk = shade(c, 0.45);
-    const inner = (w, h, d, x, y, z) => P.box(w, h, d, x, y, z, dk, 'class="inner"');
+    // a hollow box: 4 walls and a floor, darker inside so it looks deep when the lid opens.
+    // Each wall = an outer layer (box colour) + an inner layer (darker), side by side, never overlapping (no flicker).
+    const Wd = 0.7, Ht = 0.55, t1 = 0.03, t2 = 0.025, o = Wd / 2, dk = shade(c, 0.45);
+    const lh = Ht - 0.05, ly = 0.05 + lh / 2, a = o - t1, b = o - t1 - t2 / 2;
+    const inner = (w, h, d, x, y, z, extra = '') => P.box(w, h, d, x, y, z, dk, 'class="inner' + extra);
     return toy('gift',
       P.box(Wd, 0.03, Wd, 0, 0.015, 0, c) +
-      P.box(Wd, Ht, t, 0, h2, o - t / 2, c) + P.box(Wd, Ht, t, 0, h2, -o + t / 2, c) +
-      P.box(t, Ht, Wd - 2 * t, o - t / 2, h2, 0, c) + P.box(t, Ht, Wd - 2 * t, -o + t / 2, h2, 0, c) +
-      inner(Wd - 2 * t, Ht - 0.03, 0.004, 0, h2 + 0.015, o - t - 0.002) + inner(Wd - 2 * t, Ht - 0.03, 0.004, 0, h2 + 0.015, -o + t + 0.002) +
-      inner(0.004, Ht - 0.03, Wd - 2 * t, o - t - 0.002, h2 + 0.015, 0) + inner(0.004, Ht - 0.03, Wd - 2 * t, -o + t + 0.002, h2 + 0.015, 0) +
-      P.box(Wd - 2 * t, 0.01, Wd - 2 * t, 0, 0.035, 0, dk, `class="inner glow floor" material="color:${dk}; emissive:#FFD23F; emissiveIntensity:0"`) +
+      P.box(Wd, Ht, t1, 0, Ht / 2, o - t1 / 2, c) + P.box(Wd, Ht, t1, 0, Ht / 2, -o + t1 / 2, c) +
+      P.box(t1, Ht, Wd - 2 * t1, o - t1 / 2, Ht / 2, 0, c) + P.box(t1, Ht, Wd - 2 * t1, -o + t1 / 2, Ht / 2, 0, c) +
+      inner(2 * a, lh, t2, 0, ly, b, '"') + inner(2 * a, lh, t2, 0, ly, -b, '"') +
+      inner(t2, lh, 2 * a - 2 * t2, b, ly, 0, '"') + inner(t2, lh, 2 * a - 2 * t2, -b, ly, 0, '"') +
+      P.box(2 * a, 0.02, 2 * a, 0, 0.04, 0, dk, `class="inner glow floor" material="color:${dk}; emissive:#FFD23F; emissiveIntensity:0"`) +
       // ribbon only on the outside faces
-      P.box(0.14, Ht, 0.008, 0, h2, o + 0.004, rib) + P.box(0.14, Ht, 0.008, 0, h2, -o - 0.004, rib) +
-      P.box(0.008, Ht, 0.14, o + 0.004, h2, 0, rib) + P.box(0.008, Ht, 0.14, -o - 0.004, h2, 0, rib) +
+      P.box(0.14, Ht, 0.012, 0, Ht / 2, o + 0.006, rib) + P.box(0.14, Ht, 0.012, 0, Ht / 2, -o - 0.006, rib) +
+      P.box(0.012, Ht, 0.14, o + 0.006, Ht / 2, 0, rib) + P.box(0.012, Ht, 0.14, -o - 0.006, Ht / 2, 0, rib) +
       P.g('surprise', '0 0.25 0', P.star(0.2, 0, 0, 0, '#F5B700', 'class="glow"'), '0 0 0').replace('class="surprise"', 'class="surprise" scale="0.01 0.01 0.01"') +
       P.g('lid', '0 0.55 -0.39',
-        P.box(0.78, 0.14, 0.78, 0, 0.07, 0.39, c) + P.box(0.14, 0.15, 0.8, 0, 0.07, 0.39, rib) + P.box(0.8, 0.15, 0.14, 0, 0.07, 0.39, rib) +
-        P.tor(0.13, 0.04, -0.12, 0.21, 0.39, rib, '0 0 30') + P.tor(0.13, 0.04, 0.12, 0.21, 0.39, rib, '0 0 -30')));
+        P.box(0.78, 0.14, 0.78, 0, 0.07, 0.39, c) + P.box(0.14, 0.175, 0.83, 0, 0.07, 0.39, rib) + P.box(0.83, 0.175, 0.14, 0, 0.07, 0.39, rib) +
+        P.tor(0.13, 0.04, -0.12, 0.23, 0.39, rib, '0 0 30') + P.tor(0.13, 0.04, 0.12, 0.23, 0.39, rib, '0 0 -30')));
   },
   openBox: () => toy('empty',
     P.box(0.7, 0.05, 0.7, 0, 0.03, 0, '#C9B79C') + P.box(0.7, 0.4, 0.05, 0, 0.2, 0.33, '#C9B79C') + P.box(0.7, 0.4, 0.05, 0, 0.2, -0.33, '#C9B79C') +
