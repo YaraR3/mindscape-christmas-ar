@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Find the Lost Christmas Magic</title>
+<link rel="stylesheet" href="style.css?v=9">
+<link rel="icon" href="img/bluro-head.png">
+<script src="lib/aframe.min.js"></script>
+<script src="lib/aframe-ar.js"></script>
+<script src="common.js?v=9"></script>
+</head>
+<body>
+<div id="start">
+  <img class="logo" src="img/logo.png" alt="Mindscape">
+  <img class="bluro" src="img/bluro-think.png" alt="Bluro">
+  <h1>FIND THE LOST MAGIC</h1>
+  <p>Find 6 star pieces, then scan the tree!</p>
+  <button>Let's go!</button>
+</div>
+<div class="hud top"><img class="head" id="head" src="img/bluro-head.png" alt=""><div class="bubble" id="say">Find a hidden card!</div>
+  <div class="stars" id="stars"></div></div>
+<div class="hud bottom"><div class="pill" id="hint">Tap it! See your next clue</div></div>
+<div id="stage"></div>
+<div id="turn">Tip: turn it sideways for a bigger picture</div>
+
+<div class="overlay" id="clue"><div class="card">
+  <img class="photo" id="cluePhoto" alt="Next hiding place">
+  <h2 id="clueTitle">Go here next!</h2>
+</div><button class="btn close" onclick="hide('clue')">OK!</button></div>
+
+<div class="overlay" id="win"><img src="img/bluro-celebrate.png" style="height:40vh" alt="Bluro">
+  <div class="card"><h2>Christmas is back!</h2><div class="stars" id="winStars"></div></div>
+  <button class="btn close" onclick="hide('win')">Yay!</button></div>
+
+<script>
+// ---- Hunt set-up (teacher edits this part) ----
+// Print the 7 hunt cards from the print pack and hide them. Photos go in the "clues" folder:
+//   clue1.jpg = photo of where Station 1 is hidden, ... clue6.jpg = Station 6, tree.jpg = the Christmas tree.
+// The hunt is a circle: Station N shows the photo of Station N+1, and Station 6 shows Station 1.
+// Teams can start at any station. When a team has all 6 pieces, every station sends them to the tree.
+const STATIONS = [
+  { id: 7,  model: () => MODELS.snowman(),            photo: 'clues/clue1.jpg' },
+  { id: 14, model: () => MODELS.gift('#1E8A4C'),      photo: 'clues/clue2.jpg' },
+  { id: 28, model: () => MODELS.bell(),               photo: 'clues/clue3.jpg' },
+  { id: 50, model: () => MODELS.candyCane(),          photo: 'clues/clue4.jpg' },
+  { id: 57, model: () => MODELS.ornament('#009FD6'),  photo: 'clues/clue5.jpg' },
+  { id: 61, model: () => MODELS.teddy(),              photo: 'clues/clue6.jpg' },
+];
+const TREE_ID = 62;   // the finale card, stuck on the real Christmas tree
+
+// ---- progress (kept on this iPad) ----
+const KEY = 'mindscape-hunt-found';
+let found = new Set(JSON.parse(localStorage.getItem(KEY) || '[]'));
+const save = () => localStorage.setItem(KEY, JSON.stringify([...found]));
+function starSVG(on) { return `<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" fill="${on ? '#F5B700' : 'none'}" stroke="${on ? '#B87A00' : '#9AA9BA'}" stroke-width="1.6" stroke-linejoin="round"/></svg>`; }
+const starsEl = document.getElementById('stars');
+function drawStars() {
+  const html = STATIONS.map(s => starSVG(found.has(s.id))).join('');
+  starsEl.innerHTML = html; document.getElementById('winStars').innerHTML = html;
+}
+drawStars();
+function show(id) { document.getElementById(id).classList.add('show'); }
+function hide(id) { document.getElementById(id).classList.remove('show'); }
+
+function snow() {
+  let o = '';
+  for (let i = 0; i < 40; i++) {
+    const x = (Math.random() * 3 - 1.5).toFixed(2), z = (Math.random() * 3 - 1.5).toFixed(2), d = 2500 + Math.random() * 3000, delay = Math.floor(Math.random() * 3000);
+    o += `<a-sphere radius="0.03" color="#fff" position="${x} 2.5 ${z}" animation="property: position; from: ${x} 2.5 ${z}; to: ${x} 0 ${z}; dur: ${d}; delay: ${delay}; loop: true; easing: linear"></a-sphere>`;
+  }
+  return o;
+}
+function finale() {
+  const ring = ['#D7263D', '#009FD6', '#1E8A4C', '#F5B700', '#7B4FD6', '#F7A8B8'].map((c, i) => {
+    const a = i / 6 * Math.PI * 2; return `<a-entity position="${(Math.cos(a) * 0.8).toFixed(2)} 0 ${(Math.sin(a) * 0.8).toFixed(2)}" scale="0.35 0.35 0.35">${MODELS.gift(c)}</a-entity>`;
+  }).join('');
+  return `<a-entity id="treeDim">${MODELS.tree(false)}</a-entity><a-entity id="treeFull" visible="false">${MODELS.tree(true)}${ring}${snow()}</a-entity>`;
+}
+
+startAR(() => {
+  let m = STATIONS.map(s => markerHTML(s.id, s.model())).join('');
+  // the tree does not spin
+  m += markerHTML(TREE_ID, finale(), 1.2).replace('animation="property: rotation; to: 0 360 0; loop: true; dur: 9000; easing: linear"', '');
+  return m;
+}, () => {
+  const say = document.getElementById('say');
+  STATIONS.forEach((s, i) => {
+    const mk = document.getElementById('m' + s.id);
+    mk.addEventListener('markerFound', () => {
+      if (!found.has(s.id)) { found.add(s.id); save(); drawStars(); SFX.play('found'); }
+      say.textContent = found.size === STATIONS.length ? 'All 6 pieces! Tap for the last clue' : `Star piece ${found.size} of ${STATIONS.length}!`;
+    });
+    onToyTap(mk, () => {
+      if (document.getElementById('clue').classList.contains('show') || mk.dataset.wait) return;
+      const line = act(mk.querySelector('.toy')); if (line) say.textContent = line;
+      mk.dataset.wait = '1'; setTimeout(() => delete mk.dataset.wait, 1800);
+      const all = found.size === STATIONS.length;
+      const next = all ? { photo: 'clues/tree.jpg' } : STATIONS[(i + 1) % STATIONS.length];
+      const img = document.getElementById('cluePhoto'), t = document.getElementById('clueTitle');
+      img.onerror = () => { img.onerror = null; img.src = 'img/bluro-point.png'; t.textContent = all ? 'Go to the Christmas tree!' : 'Ask your teacher for the next clue!'; };
+      img.src = next.photo; t.textContent = all ? 'Go to the Christmas tree!' : 'Go here next!';
+      setTimeout(() => show('clue'), 1700);
+    });
+  });
+  const tree = document.getElementById('m' + TREE_ID);
+  tree.addEventListener('markerFound', () => {
+    const done = found.size === STATIONS.length;
+    document.getElementById('treeDim').setAttribute('visible', !done);
+    document.getElementById('treeFull').setAttribute('visible', done);
+    if (done) { act(document.querySelector('#treeFull .toy')); say.textContent = 'You did it! Christmas is back!'; if (!winShown && !winTimer) { SFX.play('win'); winTimer = setTimeout(() => { show('win'); winShown = true; }, 6000); } }
+    else { const n = STATIONS.length - found.size; say.textContent = `Find ${n} more star piece${n === 1 ? '' : 's'} first!`; SFX.play('oops'); }
+  });
+  onToyTap(tree, () => {
+    if (found.size === STATIONS.length) act(document.querySelector('#treeFull .toy'));
+    else { SFX.play('oops'); const n = STATIONS.length - found.size; say.textContent = `The lights need ${n} more star piece${n === 1 ? '' : 's'}!`; }
+  });
+});
+
+let winShown = false, winTimer = null;
+// Teacher-only reset: open hunt.html?reset, or press and hold Bluro's head for 3 seconds.
+function resetHunt() { found = new Set(); save(); drawStars(); winShown = false; clearTimeout(winTimer); winTimer = null; document.getElementById('say').textContent = 'New hunt! Find a hidden card!'; }
+if (new URLSearchParams(location.search).has('reset')) resetHunt();
+let holdT = null;
+const head = document.getElementById('head');
+head.addEventListener('pointerdown', () => { holdT = setTimeout(resetHunt, 3000); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => head.addEventListener(ev, () => clearTimeout(holdT)));
+</script>
+</body>
+</html>

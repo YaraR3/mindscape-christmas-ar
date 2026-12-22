@@ -28,17 +28,31 @@ const P = {
   // a group; "cls" names the part that an action moves
   g: (cls, pos, inner, rot = '0 0 0') => `<a-entity class="${cls}" position="${pos}" rotation="${rot}">${inner}</a-entity>`,
 };
+const shade = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 const toy = (kind, inner) => `<a-entity class="toy" data-kind="${kind}">${inner}</a-entity>`;
 
 // ---------- models (each one has its own tap action, see ACTIONS) ----------
 const MODELS = {
   // the lid is hinged at the back edge and opens; a star jumps out
-  gift: (c = '#D7263D', rib = '#F5B700') => toy('gift',
-    P.box(0.7, 0.55, 0.7, 0, 0.275, 0, c) + P.box(0.14, 0.56, 0.72, 0, 0.28, 0, rib) + P.box(0.72, 0.56, 0.14, 0, 0.28, 0, rib) +
-    P.g('surprise', '0 0.25 0', P.star(0.2, 0, 0, 0, '#F5B700', 'class="glow"'), '0 0 0').replace('class="surprise"', 'class="surprise" scale="0.01 0.01 0.01"') +
-    P.g('lid', '0 0.55 -0.39',
-      P.box(0.78, 0.14, 0.78, 0, 0.07, 0.39, c) + P.box(0.14, 0.15, 0.8, 0, 0.07, 0.39, rib) + P.box(0.8, 0.15, 0.14, 0, 0.07, 0.39, rib) +
-      P.tor(0.13, 0.04, -0.12, 0.21, 0.39, rib, '0 0 30') + P.tor(0.13, 0.04, 0.12, 0.21, 0.39, rib, '0 0 -30'))),
+  gift: (c = '#D7263D', rib = '#F5B700') => {
+    // a hollow box: 4 walls and a floor, darker inside so it looks deep when the lid opens
+    const Wd = 0.7, Ht = 0.55, t = 0.035, h2 = Ht / 2, o = Wd / 2, dk = shade(c, 0.45);
+    const inner = (w, h, d, x, y, z) => P.box(w, h, d, x, y, z, dk, 'class="inner"');
+    return toy('gift',
+      P.box(Wd, 0.03, Wd, 0, 0.015, 0, c) +
+      P.box(Wd, Ht, t, 0, h2, o - t / 2, c) + P.box(Wd, Ht, t, 0, h2, -o + t / 2, c) +
+      P.box(t, Ht, Wd - 2 * t, o - t / 2, h2, 0, c) + P.box(t, Ht, Wd - 2 * t, -o + t / 2, h2, 0, c) +
+      inner(Wd - 2 * t, Ht - 0.03, 0.004, 0, h2 + 0.015, o - t - 0.002) + inner(Wd - 2 * t, Ht - 0.03, 0.004, 0, h2 + 0.015, -o + t + 0.002) +
+      inner(0.004, Ht - 0.03, Wd - 2 * t, o - t - 0.002, h2 + 0.015, 0) + inner(0.004, Ht - 0.03, Wd - 2 * t, -o + t + 0.002, h2 + 0.015, 0) +
+      P.box(Wd - 2 * t, 0.01, Wd - 2 * t, 0, 0.035, 0, dk, `class="inner glow floor" material="color:${dk}; emissive:#FFD23F; emissiveIntensity:0"`) +
+      // ribbon only on the outside faces
+      P.box(0.14, Ht, 0.008, 0, h2, o + 0.004, rib) + P.box(0.14, Ht, 0.008, 0, h2, -o - 0.004, rib) +
+      P.box(0.008, Ht, 0.14, o + 0.004, h2, 0, rib) + P.box(0.008, Ht, 0.14, -o - 0.004, h2, 0, rib) +
+      P.g('surprise', '0 0.25 0', P.star(0.2, 0, 0, 0, '#F5B700', 'class="glow"'), '0 0 0').replace('class="surprise"', 'class="surprise" scale="0.01 0.01 0.01"') +
+      P.g('lid', '0 0.55 -0.39',
+        P.box(0.78, 0.14, 0.78, 0, 0.07, 0.39, c) + P.box(0.14, 0.15, 0.8, 0, 0.07, 0.39, rib) + P.box(0.8, 0.15, 0.14, 0, 0.07, 0.39, rib) +
+        P.tor(0.13, 0.04, -0.12, 0.21, 0.39, rib, '0 0 30') + P.tor(0.13, 0.04, 0.12, 0.21, 0.39, rib, '0 0 -30')));
+  },
   openBox: () => toy('empty',
     P.box(0.7, 0.05, 0.7, 0, 0.03, 0, '#C9B79C') + P.box(0.7, 0.4, 0.05, 0, 0.2, 0.33, '#C9B79C') + P.box(0.7, 0.4, 0.05, 0, 0.2, -0.33, '#C9B79C') +
     P.box(0.05, 0.4, 0.7, 0.33, 0.2, 0, '#C9B79C') + P.box(0.05, 0.4, 0.7, -0.33, 0.2, 0, '#C9B79C')),
@@ -171,6 +185,9 @@ const ACTIONS = {
   gift(t) {
     const lid = t.querySelector('.lid'), s = t.querySelector('.surprise');
     anim(lid, 'open', 'property: rotation; from: 0 0 0; to: -115 0 0; dur: 600; easing: easeOutBack');
+    const floor = t.querySelector('.floor');
+    anim(floor, 'glow', 'property: material.emissiveIntensity; from: 0; to: 0.9; dur: 500; delay: 200');
+    setTimeout(() => anim(floor, 'glow', 'property: material.emissiveIntensity; from: 0.9; to: 0; dur: 400'), 3100);
     anim(s, 'grow', 'property: scale; from: 0.01 0.01 0.01; to: 1 1 1; dur: 500; delay: 300; easing: easeOutBack');
     anim(s, 'rise', 'property: position; from: 0 0.25 0; to: 0 1.05 0; dur: 700; delay: 300; easing: easeOutQuad');
     anim(s, 'spin', 'property: rotation; from: 0 0 0; to: 0 720 0; dur: 2000; delay: 300; easing: easeInOutSine');
@@ -540,6 +557,7 @@ function startColouring(scene) {
       const hex = o.userData.origHex || (o.userData.origHex = o.material.color.getHexString());
       const ent = o.el || (o.parent && o.parent.el);
       if (ent && ent.closest && ent.closest('.surprise')) return;   // the gift's hidden star keeps its gold
+      if (ent && ent.classList && ent.classList.contains('inner') && regions.box) { o.userData.shade = 0.45; regions.box.meshes.push(o); return; }
       for (const r of Object.keys(map)) if (map[r].includes(hex)) regions[r].meshes.push(o);
     });
     return (state[code] = { regions });
@@ -596,8 +614,9 @@ function startColouring(scene) {
         const target = coloured.length >= Math.max(1, got.length / 3) ? [0, 1, 2].map(i => coloured.reduce((a, c) => a + c[i], 0) / coloured.length) : [255, 255, 255];
         reg.cur = reg.cur ? reg.cur.map((a, i) => a + (target[i] - a) * 0.4) : target;
         reg.meshes.forEach(m => {
-          m.material.color.setRGB(reg.cur[0] / 255, reg.cur[1] / 255, reg.cur[2] / 255);
-          if (m.material.emissive) m.material.emissive.copy(m.material.color).multiplyScalar(0.28);
+          const k = m.userData.shade || 1;
+          m.material.color.setRGB(reg.cur[0] / 255 * k, reg.cur[1] / 255 * k, reg.cur[2] / 255 * k);
+          if (m.material.emissive && !m.userData.shade) m.material.emissive.copy(m.material.color).multiplyScalar(0.28);
         });
       }
     });
