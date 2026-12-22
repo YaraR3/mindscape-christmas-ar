@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Bluro's Secret Code Gifts</title>
-<link rel="stylesheet" href="style.css?v=6">
+<title>Bluro's Colour Magic Gifts</title>
+<link rel="stylesheet" href="style.css?v=8">
 <link rel="icon" href="img/bluro-head.png">
 <script src="lib/aframe.min.js"></script>
 <script src="lib/aframe-ar.js"></script>
-<script src="common.js?v=6"></script>
+<script src="common.js?v=8"></script>
 </head>
 <body>
 <div id="start">
   <img class="logo" src="img/logo.png" alt="Mindscape">
   <img class="bluro" src="img/bluro-wave.png" alt="Bluro">
-  <h1>SECRET CODE GIFTS</h1>
-  <p>Point the magic window at a code card</p>
+  <h1>COLOUR MAGIC GIFTS</h1>
+  <p>Show me your coloured gift!</p>
   <button>Let's go!</button>
 </div>
 <div class="hud top"><img class="head" src="img/bluro-head.png" alt=""><div class="bubble" id="say">Show me a code card!</div></div>
@@ -60,9 +60,13 @@ function itemFor(id) {
 
 startAR(() => {
   let m = '';
-  for (let id = 0; id < 64; id++) m += markerHTML(id, itemFor(id).make());
+  for (let id = 0; id < 64; id++) {
+    const page = COLOUR_PAGES[id];
+    m += page ? markerHTML(id, itemFor(id).make(), 1.9, COLOUR_TOY_POS) : markerHTML(id, itemFor(id).make());
+  }
   return m;
 }, (scene) => {
+  startColouring(scene);
   const say = document.getElementById('say');
   let last = 0;
   for (let id = 0; id < 64; id++) {

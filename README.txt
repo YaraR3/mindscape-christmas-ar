@@ -2,9 +2,10 @@ MINDSCAPE CHRISTMAS CAMP - AR PAGES (Day 1: Bluro's Invisible Christmas)
 
 What is inside
   index.html   menu page (open this first)
-  gifts.html   Secret Code Gifts: scan a code card, a 3D gift appears, tap it and it does its own trick (the gift opens, the tree lights up...)
+  gifts.html   Colour Magic Gifts: a child colours a gift on a colouring page; scanning the page makes the 3D gift appear
+               on the drawing in the child's own colours (like Quiver). Tap it and it does its own trick. Demo cards 63, 47, 59.
   hunt.html    Find the Lost Magic: treasure hunt with 6 stations and a tree finale
-  print/       print pack PDF (demo cards, recipe sheet, colouring templates, hunt cards)
+  Printing: Mindscape - Day1_AR_Markers.docx (demo cards, 8 colouring pages, hunt cards). Print at 100%.
   clues/       put photos of your hiding places here (clue1.jpg ... clue6.jpg)
   lib/, data/  A-Frame 1.4.2, AR.js 3.4.8 and the camera file, so nothing loads from other sites
 
