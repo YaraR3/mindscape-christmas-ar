@@ -150,7 +150,7 @@ const SFX = {
     f.type = 'lowpass'; f.frequency.value = freq; s.buffer = b; s.connect(f); f.connect(g); g.connect(c.destination);
     g.gain.value = vol; s.start(c.currentTime + t0);
   },
-  play(name) {
+  play(name, arg) {
     const N = { C: 523, D: 587, E: 659, F: 698, G: 784, A: 880, B: 988, C2: 1047, E2: 1319, G2: 1568 };
     const tunes = {
       jingle: ['E', 'E', 'E', '-', 'E', 'E', 'E', '-', 'E', 'G', 'C', 'D', 'E'],
@@ -172,6 +172,7 @@ const SFX = {
       hop: () => { this.tone(400, 0, 0.18, 'square', 0.08, 900); this.tone(500, 0.45, 0.18, 'square', 0.08, 1100); },
     };
     if (fx[name]) return fx[name]();
+    if (name === 'part') { const f = [523, 587, 659, 784, 880, 1047][Math.min(5, arg || 0)]; this.tone(f, 0, 0.35, 'triangle', 0.25); this.tone(f * 1.5, 0.12, 0.35, 'sine', 0.12); return; }
     (tunes[name] || tunes.found).forEach((n, i) => { if (n !== '-') { this.tone(N[n], i * 0.14, 0.4, 'triangle'); this.tone(N[n] * 2, i * 0.14, 0.25, 'sine', 0.08); } });
   }
 };
@@ -196,7 +197,7 @@ const ACTIONS = {
     setTimeout(() => {
       anim(s, 'grow', 'property: scale; from: 1 1 1; to: 0.01 0.01 0.01; dur: 400; easing: easeInBack');
       anim(s, 'rise', 'property: position; from: 0 1.05 0; to: 0 0.25 0; dur: 500; easing: easeInQuad');
-      anim(lid, 'open', 'property: rotation; from: -115 0 0; to: 0 0 0; dur: 500; delay: 350; easing: easeOutBounce');
+      anim(lid, 'open', 'property: rotation; from: -115 0 0; to: 0 0 0; dur: 500; delay: 350; easing: easeOutQuad');
     }, 3000);
     SFX.play('open'); return 4000;
   },
@@ -273,28 +274,51 @@ const ACTIONS = {
     setTimeout(() => anim(t, 'shake', 'property: rotation; to: 0 0 0; dur: 100'), 600);
     SFX.play('oops'); return 800;
   },
+  // any toy: dance to a tune (music button)
+  dance(t) {
+    anim(t, 'dance', 'property: position; from: 0 0 0; to: 0 0.3 0; dur: 230; dir: alternate; loop: 10; easing: easeOutQuad');
+    anim(t, 'wiggle', 'property: rotation; from: 0 -25 0; to: 0 25 0; dur: 460; dir: alternate; loop: 5; easing: easeInOutSine');
+    setTimeout(() => anim(t, 'wiggle', 'property: rotation; to: 0 0 0; dur: 250'), 2350);
+    SFX.play('jingle'); return 2700;
+  },
+  // any toy: send love (heart button)
+  love(t) {
+    anim(t, 'love', 'property: scale; from: 1 1 1; to: 1.18 1.18 1.18; dur: 260; delay: 450; dir: alternate; loop: 6; easing: easeInOutSine');
+    SFX.play('hug'); return 2400;
+  },
+  // a sleeping toy only wiggles
+  sleepy(t) {
+    anim(t, 'shake', 'property: rotation; from: 0 0 -6; to: 0 0 6; dur: 160; dir: alternate; loop: 4');
+    setTimeout(() => anim(t, 'shake', 'property: rotation; to: 0 0 0; dur: 150'), 700);
+    SFX.play('oops'); return 900;
+  },
 };
 const LINES = {
   gift: 'Ta-da! A star was inside!', tree: 'The lights are on!', snowman: 'Hello! Wave back!', teddy: 'A big teddy hug!',
   train: 'Choo choo!', rocket: '3, 2, 1... blast off!', drum: 'Ba-dum, ba-dum!', ball: 'Boing, boing!', star: 'Shine bright!',
   bell: 'Ding, dong!', cane: 'Hop, hop, twirl!', ornament: 'Swing and sparkle!', empty: 'Colour your code first!',
+  dance: 'Dance party!', love: 'Lots of love!', sleepy: 'Zzz... colour me to wake me up!',
 };
 // effects around each toy when it is tapped (see the fx-burst component below)
 const EFFECTS = {
   gift: ['confetti', 'sparkles'], tree: ['snow', 'sparkles'], snowman: ['snow'], teddy: ['hearts'], train: ['sparkles'],
   rocket: ['sparkles', 'smoke'], drum: ['notes'], ball: ['ripple', 'confetti'], star: ['bigsparkles'], bell: ['notes', 'sparkles'],
-  cane: ['candy'], ornament: ['sparkles', 'snow'], empty: [],
+  cane: ['candy'], ornament: ['sparkles', 'snow'], empty: [], dance: ['notes'], love: ['hearts', 'confetti'], sleepy: [],
 };
-function fx(toyEl, type) {
+// add an effect next to a toy; pos (optional) = 'x y z' in the toy's own units
+function fx(toyEl, type, pos) {
   const holder = toyEl.parentNode, e = document.createElement('a-entity');
   e.setAttribute('fx-burst', 'type: ' + type);
+  if (pos) e.setAttribute('position', pos);
   holder.appendChild(e);
 }
 
 // Play the tap action of a toy. Ignores taps while it is still moving. Returns the line Bluro says, or null.
-function act(toyEl) {
+// kind (optional) plays another action on this toy, e.g. 'dance' or 'love'.
+function act(toyEl, kind) {
   if (!toyEl || toyEl.dataset.busy) return null;
-  const kind = toyEl.dataset.kind, f = ACTIONS[kind]; if (!f) return null;
+  kind = kind || toyEl.dataset.kind;
+  const f = ACTIONS[kind]; if (!f) return null;
   toyEl.dataset.busy = '1';
   anim(toyEl, 'tappop', 'property: scale; from: 1.25 1.25 1.25; to: 1 1 1; dur: 450; easing: easeOutBack');
   (EFFECTS[kind] || []).forEach(t => fx(toyEl, t));
@@ -321,10 +345,11 @@ AFRAME.registerComponent('soft-lit', {
 });
 
 // ---------- scene builder ----------
-function markerHTML(id, inner, scale = 1, pos = '0 0 0') {
+const SPIN = 'property: rotation; to: 0 360 0; loop: true; dur: 9000; easing: linear';
+function markerHTML(id, inner, scale = 1, pos = '0 0 0', spin = true) {
   scale = +(scale * 0.85).toFixed(3); // a bit smaller than the original models, so the whole toy stays on screen
   return `<a-marker type="barcode" value="${id}" id="m${id}" smooth="true" smoothCount="5" smoothTolerance="0.01" smoothThreshold="5" emitevents="true">
-    <a-entity class="model" soft-lit position="${pos}" scale="${scale} ${scale} ${scale}" animation="property: rotation; to: 0 360 0; loop: true; dur: 9000; easing: linear">${inner}</a-entity>
+    <a-entity class="model" soft-lit position="${pos}" scale="${scale} ${scale} ${scale}" ${spin ? `animation="${SPIN}"` : ''}>${inner}</a-entity>
   </a-marker>`;
 }
 
@@ -442,6 +467,7 @@ function listenTaps(scene) {
     hearts: { n: 14, dur: 2.4, make: () => ({ mesh: new T.Mesh(heartGeo(rnd(0.06, 0.09)), mat(Math.random() < 0.6 ? '#FF3B6B' : '#FF8FB1')), p: [rnd(-0.4, 0.4), rnd(0.4, 0.8), rnd(-0.3, 0.3)], v: [0, rnd(0.28, 0.45), 0], g: 0, sway: rnd(0.08, 0.16), delay: rnd(0, 0.6) }) },
     notes: { n: 12, dur: 2.4, make: () => ({ mesh: noteMesh(mat(['#1B2A5C', '#E8203A', '#0F8F5A', '#7B4FD6'][Math.floor(Math.random() * 4)])), p: [rnd(-0.45, 0.45), rnd(0.5, 0.8), rnd(-0.3, 0.3)], v: [0, rnd(0.3, 0.5), 0], g: 0, sway: rnd(0.08, 0.15), delay: rnd(0, 0.7) }) },
     smoke: { n: 16, dur: 1.8, make: () => { const a = rnd(0, 6.3); return { mesh: new T.Mesh(new T.SphereGeometry(rnd(0.08, 0.13), 10, 8), mat('#E6E9EE')), p: [0, 0.05, 0], v: [Math.cos(a) * rnd(0.5, 0.9), rnd(0, 0.15), Math.sin(a) * rnd(0.5, 0.9)], g: 0, grow: 2.2, delay: rnd(0, 0.2) }; } },
+    partsparkle: { n: 16, dur: 1.1, make: () => { const a = rnd(0, 6.3), e = rnd(-0.8, 0.8); return { mesh: new T.Mesh(starGeo(rnd(0.04, 0.07)), mat(Math.random() < 0.6 ? '#FFD23F' : '#FFFFFF')), p: [0, 0, 0], v: [Math.cos(a) * rnd(0.4, 0.8), e, Math.sin(a) * rnd(0.4, 0.8)], g: 0, spin: [0, rnd(4, 9), 0], delay: rnd(0, 0.15) }; } },
     ripple: { n: 3, dur: 1.9, make: (i) => ({ mesh: new T.Mesh(new T.TorusGeometry(0.35, 0.025, 8, 40), mat(['#28C4FF', '#FFFFFF', '#FFD23F'][i])), p: [0, 0.03, 0], v: [0, 0, 0], g: 0, rotX: Math.PI / 2, grow: 3.2, delay: i * 0.6 }) },
   };
   AFRAME.registerComponent('fx-burst', {
@@ -476,152 +502,3 @@ function listenTaps(scene) {
     },
   });
 })();
-
-
-// ---------- colouring pages (like Quiver): the toy takes the colours the child put on the drawing ----------
-// A4 landscape page: drawing 16 x 16 cm at (1.8, 2.5) cm from the top-left corner; marker 8 cm wide centred at (24, 10.5) cm.
-// Marker units: 1 = 8 cm; x to the right, z down the page.
-const PAGE = { dx: 1.8, dy: 2.5, size: 16, mx: 24, my: 10.5, msize: 8 };
-const COLOUR_PAGES = {"5":{"name":"Teddy bear","sample":{"fur":[[500,700],[430,620],[570,760],[500,220],[390,330],[610,330],[265,620],[735,620]],"muzzle":[[470,405],[530,405]],"bow":[[430,490],[570,490]]},"paint":{"fur":["a86c3c"],"muzzle":["e9c9a3"],"bow":["d7263d"]}},"10":{"name":"Ball","sample":{"ball":[[330,360],[670,360],[330,720],[670,720],[300,520]],"band":[[300,560],[700,560]],"band2":[[500,300],[500,780]]},"paint":{"ball":["1e8a4c"],"band":["f5b700"],"band2":["ffffff"]}},"12":{"name":"Toy train","sample":{"boiler":[[280,520],[420,520],[520,470]],"cabin":[[600,570],[800,570],[700,560]],"dark":[[200,655],[800,655],[700,315]],"wheels":[[230,700],[490,760],[690,700]],"window":[[700,450]]},"paint":{"dark":["222222"],"boiler":["d7263d"],"cabin":["1e8a4c"],"wheels":["f5b700"],"window":["9fd3f2"]}},"17":{"name":"Drum","sample":{"shell":[[260,640],[500,600],[740,640],[400,740]],"skin":[[500,440],[380,440],[620,440]],"rim":[[500,805],[240,440],[760,440]],"sticks":[[373,270],[323,183],[627,270],[677,183]]},"paint":{"shell":["d7263d"],"skin":["ffffff"],"rim":["f5b700"],"sticks":["8b5a2b"]}},"21":{"name":"Golden star","sample":{"star":[[500,300],[500,520],[330,440],[670,440],[380,680],[620,680]]},"paint":{"star":["f5b700"]}},"36":{"name":"Rocket","sample":{"body":[[450,600],[550,600],[500,720],[450,350]],"red":[[500,230],[350,760],[650,760]],"window":[[500,450]],"flame":[[500,850]]},"paint":{"body":["f4f6f8"],"red":["d7263d"],"window":["009fd6"],"flame":["ff8a00"]}},"42":{"name":"Snowman","sample":{"snow":[[400,740],[600,740],[420,440],[580,440]],"scarf":[[420,350],[580,350],[590,450]],"hat":[[500,60],[400,125]],"nose":[[535,242],[560,242]],"arms":[[180,505],[820,505]]},"paint":{"snow":["ffffff"],"scarf":["2f6fd6"],"hat":["2b2b2b"],"nose":["f28c28"],"arms":["8b5a2b"]}},"48":{"name":"Gift box","sample":{"box":[[300,560],[700,560],[300,780],[700,780],[280,385],[720,385]],"ribbon":[[500,520],[500,760],[395,265],[605,265]]},"paint":{"box":["d7263d"],"ribbon":["f5b700"]}}};
-const drawToMarker = (u, v) => [(PAGE.dx + (u + 10) / 1020 * PAGE.size - PAGE.mx) / PAGE.msize, (PAGE.dy + (v + 10) / 1020 * PAGE.size - PAGE.my) / PAGE.msize];
-const COLOUR_TOY_POS = (() => { const [x, z] = drawToMarker(500, 500); return `${x.toFixed(3)} 0 ${z.toFixed(3)}`; })();
-
-// thick black corner brackets are printed around the drawing (not a closed frame, which AR.js could take for a marker);
-// the app finds them in the camera picture, so the colours are read from the right place even far from the marker
-PAGE.frame = { x0: 1.2, y0: 1.9, x1: 18.4, y1: 19.1, thick: 0.5, arm: 0.26 };   // centre line, cm; arm = bracket length / side
-const cmToMarker = (x, y) => [(x - PAGE.mx) / PAGE.msize, (y - PAGE.my) / PAGE.msize];
-
-function homography(src, dst) {     // 4 point pairs -> 3x3 matrix (row-major, h33 = 1)
-  const A = [], b = [];
-  for (let i = 0; i < 4; i++) {
-    const [x, y] = src[i], [u, v] = dst[i];
-    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
-    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
-  }
-  for (let i = 0; i < 8; i++) {      // Gaussian elimination
-    let p = i; for (let r = i + 1; r < 8; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
-    [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]];
-    for (let r = 0; r < 8; r++) if (r !== i) { const f = A[r][i] / A[i][i]; for (let k = i; k < 8; k++) A[r][k] -= f * A[i][k]; b[r] -= f * b[i]; }
-  }
-  const h = b.map((v, i) => v / A[i][i]); return [...h, 1];
-}
-const applyH = (h, x, y) => { const w = h[6] * x + h[7] * y + h[8]; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
-
-// find the 4 black corner brackets near where the marker says they should be.
-// pred = predicted OUTER corners of the brackets (TL, TR, BR, BL) in the picture; returns the found outer corners, or null
-function findFrame(lum, W, H, pred, expectArea, avoid) {
-  const inAvoid = (x, y) => { let s = 0; for (let i = 0; i < 4; i++) { const a = avoid[i], b = avoid[(i + 1) % 4]; const cr = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); if (cr !== 0) { if (s === 0) s = Math.sign(cr); else if (Math.sign(cr) !== s) return false; } } return true; };
-  const cx = pred.reduce((a, p) => a + p[0], 0) / 4, cy = pred.reduce((a, p) => a + p[1], 0) / 4;
-  const side = Math.hypot(pred[1][0] - pred[0][0], pred[1][1] - pred[0][1]), R = Math.max(30, Math.round(side * 0.3));
-  const out = [];
-  for (let k = 0; k < 4; k++) {
-    const [px, py] = pred[k], x0 = Math.max(0, Math.round(px - R)), y0 = Math.max(0, Math.round(py - R)), x1 = Math.min(W - 1, Math.round(px + R)), y1 = Math.min(H - 1, Math.round(py + R));
-    if (x1 - x0 < 10 || y1 - y0 < 10) return null;
-    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, lab = new Int32Array(bw * bh);
-    let best = null, nextId = 1;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const li = (y - y0) * bw + (x - x0);
-      if (lab[li] || lum[y * W + x] > 80 || inAvoid(x, y)) continue;
-      // flood fill one dark blob
-      const id = nextId++, stack = [li]; lab[li] = id; const pix = [];
-      while (stack.length) {
-        const q = stack.pop(), qx = q % bw, qy = (q / bw) | 0; pix.push(q);
-        for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = qx + ax, ny = qy + ay; if (nx < 0 || ny < 0 || nx >= bw || ny >= bh) continue;
-          const ni = ny * bw + nx; if (lab[ni] || lum[(ny + y0) * W + nx + x0] > 80 || inAvoid(nx + x0, ny + y0)) continue;
-          lab[ni] = id; stack.push(ni);
-        }
-      }
-      // the blob closest to the size of a bracket (not a tiny eye, not a big black colouring)
-      if (pix.length > expectArea * 0.25 && (!best || Math.abs(Math.log(pix.length / expectArea)) < Math.abs(Math.log(best.length / expectArea)))) best = pix;
-    }
-    if (!best || best.length < expectArea * 0.25) { window.__frameWhy = 'corner ' + k + ' blob ' + (best ? best.length : 0) + '/' + Math.round(expectArea); return null; }
-    // the outer corner = the blob pixel furthest out, away from the middle of the page
-    const dx = px - cx, dy = py - cy, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-    let bp = null, bd = -1e9;
-    for (const q of best) { const qx = q % bw + x0, qy = ((q / bw) | 0) + y0, d = qx * ux + qy * uy; if (d > bd) { bd = d; bp = [qx, qy]; } }
-    out.push([bp[0] + ux * 0.5, bp[1] + uy * 0.5]);
-  }
-  return out;
-}
-
-function startColouring(scene) {
-  const T = AFRAME.THREE, V = new T.Vector3();
-  const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
-  let W = 640, H = 480;
-  const state = {};   // code -> { regions: {name: {meshes, cur:[r,g,b]}} }
-  const meshesFor = (code, mk) => {
-    if (state[code]) return state[code];
-    const map = COLOUR_PAGES[code].paint, regions = {};
-    Object.keys(map).forEach(r => regions[r] = { meshes: [], cur: null });
-    mk.querySelector('.model').object3D.traverse(o => {
-      if (!o.isMesh || !o.material || !o.material.color) return;
-      const hex = o.userData.origHex || (o.userData.origHex = o.material.color.getHexString());
-      const ent = o.el || (o.parent && o.parent.el);
-      if (ent && ent.closest && ent.closest('.surprise')) return;   // the gift's hidden star keeps its gold
-      if (ent && ent.classList && ent.classList.contains('inner') && regions.box) { o.userData.shade = 0.45; regions.box.meshes.push(o); return; }
-      for (const r of Object.keys(map)) if (map[r].includes(hex)) regions[r].meshes.push(o);
-    });
-    return (state[code] = { regions });
-  };
-  const toPx = (mk, x, z) => { V.set(x, 0, z); mk.object3D.localToWorld(V); V.project(scene.camera); return [(V.x + 1) / 2 * W, (1 - V.y) / 2 * H]; };
-  const read = (img, px, py, r0) => {
-    const x0 = Math.round(px), y0 = Math.round(py); let s = [0, 0, 0], n = 0;
-    for (let y = y0 - r0; y <= y0 + r0; y++) for (let x = x0 - r0; x <= x0 + r0; x++) {
-      if (x < 0 || y < 0 || x >= W || y >= H) continue; const i = (y * W + x) * 4; s[0] += img[i]; s[1] += img[i + 1]; s[2] += img[i + 2]; n++;
-    }
-    return n ? s.map(a => a / n) : null;
-  };
-  const toColour = (raw, white) => {
-    let c = raw.map((a, i) => Math.min(255, a / Math.max(40, white[i]) * 245));
-    const mx = Math.max(...c), mn = Math.min(...c);
-    if (mn > 185 && mx - mn < 40) return null;                       // not coloured: paper white
-    const avg = (c[0] + c[1] + c[2]) / 3;                            // a little more vivid, like felt pens
-    return c.map(a => Math.max(0, Math.min(255, avg + (a - avg) * 1.35)));
-  };
-  const F = PAGE.frame, t2 = F.thick / 2, frameCm = [[F.x0 - t2, F.y0 - t2], [F.x1 + t2, F.y0 - t2], [F.x1 + t2, F.y1 + t2], [F.x0 - t2, F.y1 + t2]], frameMk = frameCm.map(p => cmToMarker(...p));   // outer corners of the brackets
-  window.__colourDebug = {};
-  let last = 0;
-  const loop = (t) => {
-    requestAnimationFrame(loop);
-    if (t - last < 180) return; last = t;
-    const video = document.querySelector('video'); if (!video || !video.videoWidth) return;
-    const live = Object.keys(COLOUR_PAGES).map(code => [code, document.getElementById('m' + code)]).filter(([, mk]) => mk && mk.object3D.visible);
-    if (!live.length) return;
-    W = video.videoWidth; H = video.videoHeight; if (cv.width !== W) { cv.width = W; cv.height = H; }
-    ctx.drawImage(video, 0, 0, W, H);
-    const img = ctx.getImageData(0, 0, W, H).data;
-    const lum = new Uint8Array(W * H); for (let i = 0, j = 0; j < lum.length; i += 4, j++) lum[j] = (img[i] * 3 + img[i + 1] * 5 + img[i + 2] * 2) / 10;
-    scene.camera.updateMatrixWorld();
-    live.forEach(([code, mk]) => {
-      const st = meshesFor(code, mk), page = COLOUR_PAGES[code];
-      // marker corners in the picture -> where the page is
-      const mkPx = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([x, z]) => toPx(mk, x, z));
-      const Hm = homography([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]], mkPx);
-      const pred = frameMk.map(([x, z]) => applyH(Hm, x, z));
-      const side = Math.hypot(pred[1][0] - pred[0][0], pred[1][1] - pred[0][1]), cmPx = side / (F.x1 - F.x0 + F.thick);
-      const thickPx = F.thick * cmPx, armPx = (F.arm * (F.x1 - F.x0) + F.thick / 2) * cmPx;
-      const mkC = mkPx.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]), avoid = mkPx.map(p => [mkC[0] + (p[0] - mkC[0]) * 1.12, mkC[1] + (p[1] - mkC[1]) * 1.12]);
-      const found = findFrame(lum, W, H, pred, 2 * armPx * thickPx, avoid);
-      const Hd = found ? homography(frameMk, found) : Hm;
-      window.__colourDebug = { code, frame: !!found, found, pred, Hd, W, H };
-      const white = read(img, ...applyH(Hm, 1 / 6, 1 / 6), 3);       // the marker square that is always white
-      if (!white) return;
-      const r0 = Math.max(2, Math.round(thickPx * 0.45));
-      for (const [r, pts] of Object.entries(page.sample)) {
-        const reg = st.regions[r]; if (!reg || !reg.meshes.length) continue;
-        const got = pts.map(([u, v]) => { const p = applyH(Hd, ...drawToMarker(u, v)); return read(img, p[0], p[1], r0); }).filter(Boolean).map(x => toColour(x, white));
-        if (!got.length) continue;
-        const coloured = got.filter(Boolean);
-        const target = coloured.length >= Math.max(1, got.length / 3) ? [0, 1, 2].map(i => coloured.reduce((a, c) => a + c[i], 0) / coloured.length) : [255, 255, 255];
-        reg.cur = reg.cur ? reg.cur.map((a, i) => a + (target[i] - a) * 0.4) : target;
-        reg.meshes.forEach(m => {
-          const k = m.userData.shade || 1;
-          m.material.color.setRGB(reg.cur[0] / 255 * k, reg.cur[1] / 255 * k, reg.cur[2] / 255 * k);
-          if (m.material.emissive && !m.userData.shade) m.material.emissive.copy(m.material.color).multiplyScalar(0.28);
-        });
-      }
-    });
-  };
-  requestAnimationFrame(loop);
-}

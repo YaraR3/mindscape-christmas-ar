@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Bluro's Colour Magic Gifts</title>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <link rel="icon" href="img/bluro-head.png">
 <script src="lib/aframe.min.js"></script>
 <script src="lib/aframe-ar.js"></script>
-<script src="common.js?v=10"></script>
+<script src="common.js?v=11"></script>
+<script src="colour-magic.js?v=11"></script>
 </head>
 <body>
 <div id="start">
@@ -62,21 +63,31 @@ startAR(() => {
   let m = '';
   for (let id = 0; id < 64; id++) {
     const page = COLOUR_PAGES[id];
-    m += page ? markerHTML(id, itemFor(id).make(), 1.9, COLOUR_TOY_POS) : markerHTML(id, itemFor(id).make());
+    m += page ? markerHTML(id, itemFor(id).make(), 1.9, COLOUR_TOY_POS, false) : markerHTML(id, itemFor(id).make());
   }
   return m;
 }, (scene) => {
-  startColouring(scene);
   const say = document.getElementById('say');
+  startColourMagic(scene, text => { say.textContent = text; });
   let last = 0;
   for (let id = 0; id < 64; id++) {
     const mk = document.getElementById('m' + id), it = itemFor(id);
+    if (CM.isPage(id)) {          // colouring pages: sleeping until coloured (colour-magic.js)
+      mk.addEventListener('markerFound', () => cmFound(id));
+      onToyTap(mk, () => cmTap(id));
+      continue;
+    }
     mk.addEventListener('markerFound', () => {
       say.textContent = it.surprise ? `Surprise! ${it.name}!` : it.empty ? it.name : `Hooray! ${it.name}!`;
       if (Date.now() - last > 2500) { SFX.play(it.empty ? 'oops' : it.surprise ? 'sparkle' : 'found'); last = Date.now(); }
     });
     onToyTap(mk, () => { const line = act(mk.querySelector('.toy')); if (line) say.textContent = line; });
   }
+  // teacher: hold Bluro's head for 3 seconds to wake every toy in view
+  let holdT = null;
+  const head = document.querySelector('.hud img.head');
+  head.addEventListener('pointerdown', () => { holdT = setTimeout(cmWakeAll, 3000); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => head.addEventListener(ev, () => clearTimeout(holdT)));
 });
 </script>
 </body>
