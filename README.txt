@@ -2,12 +2,12 @@ MINDSCAPE CHRISTMAS CAMP - AR PAGES (Day 1: Bluro's Invisible Christmas)
 
 What is inside
   index.html   menu page (open this first)
-  gifts.html   Colour Magic Gifts (code in colour-magic.js). A child colours a gift on a colouring page while the iPad watches:
-               the 3D gift sits on the drawing, grey and asleep (Zzz). Each coloured part lights up in the child's colour;
-               when (almost) every part is coloured the gift wakes up and dances. Then the 3 magic buttons printed on the
-               page work: put a finger on the star (its own trick), the note (dance) or the heart (hearts). Two different
-               pages side by side: a magic star flies between the two toys. A page out of view for 20 s falls asleep
-               again (next child). Teacher: hold Bluro's head 3 s to wake every toy in view. Demo cards 63, 47, 59.
+  gifts.html   Colour Magic Gifts (code in colour-magic.js). The child colours a gift page, then scans it:
+               the 3D gift appears on the drawing and takes the child's colours (read for 2.5 s, then kept).
+               Play with the on-screen buttons (star = its own trick, note = dance, heart = hearts,
+               palette = read the colours again, - / + = toy size) or the 3 magic buttons printed on the page
+               (put a finger on one). Two different pages side by side: a magic star flies between the toys.
+               Only the 8 colouring codes and the demo cards 63, 47, 59 show a toy; any other code shows nothing.
   hunt.html    Find the Lost Magic: treasure hunt with 6 stations and a tree finale
   Printing: Mindscape - Day1_AR_Markers.docx (demo cards, 8 colouring pages, hunt cards). Print at 100%.
   clues/       put photos of your hiding places here (clue1.jpg ... clue6.jpg)

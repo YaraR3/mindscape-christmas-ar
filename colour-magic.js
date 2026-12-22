@@ -1,6 +1,6 @@
 /* Colour Magic (gifts page): colouring pages that come alive.
-   - the toy takes the colours the child put on the drawing (like Quiver)
-   - it sleeps until enough parts are coloured, then wakes up
+   - the toy takes the colours the child put on the drawing (like Quiver): read for 2.5 s when the page
+     comes into view (or with the colours button), then they stay, so nothing runs while the child plays
    - three printed magic buttons: cover one with a finger and the toy plays
    - two different pages side by side: the toys play together
    Needs common.js. */
@@ -111,43 +111,11 @@ PAGE.buttons = [{ id: 'star', x: 20.9, y: 18.1 }, { id: 'note', x: 24.0, y: 18.1
 PAGE.btnR = 1.3;
 // printed disc colours, as the camera roughly sees them (learned better while running)
 const BTN_INK = { star: [240, 180, 20], note: [20, 150, 210], heart: [225, 45, 65] };
-
-// Friendly names of the parts, for Bluro's speech bubble
-const PART_NAMES = {
-  box: 'box', ribbon: 'ribbon', fur: 'fur', muzzle: 'face', bow: 'bow tie', boiler: 'engine', cabin: 'cabin', dark: 'roof',
-  wheels: 'wheels', window: 'window', body: 'rocket', red: 'nose and fins', flame: 'fire', shell: 'drum', skin: 'top', rim: 'rims',
-  sticks: 'sticks', ball: 'ball', band: 'stripe', band2: 'other stripe', star: 'star', snow: 'snowman', scarf: 'scarf', hat: 'hat',
-  nose: 'carrot nose', arms: 'arms',
-};
-const SLEEP_GREY = [150, 158, 170], PAPER_WHITE = [255, 255, 255];
-const RESET_AFTER = 20000;          // ms out of view before a toy falls asleep again (next child)
+const PAPER_WHITE = [255, 255, 255];
+const LOOK_FOR = 2500;              // ms the camera reads the colours after a page appears; then the colours stay
 const FRIENDS_EVERY = 12000;        // ms between two friends games
-// how tall each toy is (toy units), so the Zzz float just above it
+// how tall each toy is (toy units), so the friends star flies just above it
 const TOY_TOP = { gift: 0.95, teddy: 1.0, train: 0.8, rocket: 1.25, drum: 1.0, ball: 0.75, star: 1.0, snowman: 1.45 };
-
-// ---------- floating "Zzz" over a sleeping toy ----------
-AFRAME.registerComponent('sleep-z', {
-  init() {
-    const T = AFRAME.THREE, mat = new T.MeshBasicMaterial({ color: '#1B2A5C', transparent: true });
-    this.zs = [0, 1, 2].map(i => {
-      const g = new T.Group();
-      const bar = (w, x, y, rz) => { const m = new T.Mesh(new T.BoxGeometry(w, 0.035, 0.02), mat.clone()); m.position.set(x, y, 0); m.rotation.z = rz; g.add(m); };
-      bar(0.16, 0, 0.09, 0); bar(0.16, 0, -0.09, 0); bar(0.23, 0, 0, Math.atan2(0.18, -0.16) + Math.PI);
-      g.userData.phase = i / 3; this.el.object3D.add(g); return g;
-    });
-    this.t = 0;
-  },
-  tick(t, dt) {
-    this.t += Math.min(dt, 50) / 1000;
-    this.zs.forEach(g => {
-      const k = (this.t / 2.4 + g.userData.phase) % 1;
-      g.position.set(Math.sin(k * 6.3) * 0.08 + k * 0.15, k * 0.75, 0);
-      const s = 0.5 + k * 0.8; g.scale.set(s, s, s);
-      g.children.forEach(m => { m.material.opacity = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85; });
-    });
-  },
-  remove() { this.zs.forEach(g => { g.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); this.el.object3D.remove(g); }); },
-});
 
 // ---------- a magic star that flies from one toy to another (friends mode) ----------
 AFRAME.registerComponent('friend-fly', {
@@ -168,7 +136,9 @@ AFRAME.registerComponent('friend-fly', {
     this.A.querySelector('.toy').object3D.getWorldPosition(pa); this.B.querySelector('.toy').object3D.getWorldPosition(pb);
     const m = this.A.object3D.matrixWorld.elements;
     up.set(m[4], m[5], m[6]); const size = up.length() || 1; up.normalize();
-    pa.addScaledVector(up, 1.1 * size); pb.addScaledVector(up, 1.1 * size);
+    // fly just over the top of each toy
+    const over = (mk) => (TOY_TOP[mk.querySelector('.toy').dataset.kind] || 1) * mk.querySelector('.model').object3D.scale.y * 0.8 * size;
+    pa.addScaledVector(up, over(this.A)); pb.addScaledVector(up, over(this.B));
     return size;
   },
   tick(t, dtMs) {
@@ -199,18 +169,17 @@ AFRAME.registerComponent('friend-fly', {
   remove() { [this.star, ...this.trail].forEach(m => this.el.object3D.remove(m)); CM.flying = false; },   // shapes and colours are shared
 });
 
-// ---------- Colour Magic: wake up while colouring, magic paper buttons, friends ----------
+// ---------- Colour Magic: colours from the drawing, magic paper buttons, friends ----------
 const CM = {
   pages: {}, flying: false, friendsNext: 0, events: [], say: () => {},
   log(e) { this.events.push(e); if (this.events.length > 80) this.events.shift(); },
   isPage(id) { return !!COLOUR_PAGES[id]; },
-  isAsleep(id) { const st = this.pages[id]; return !st || !st.awake; },
 };
 
 function cmState(code) {
   if (CM.pages[code]) return CM.pages[code];
   const mk = document.getElementById('m' + code), page = COLOUR_PAGES[code], map = page.paint, regions = {};
-  Object.keys(map).forEach(r => regions[r] = { meshes: [], cur: null, coloured: false, streak: 0 });
+  Object.keys(map).forEach(r => regions[r] = { meshes: [], cur: null, shown: null });
   mk.querySelector('.model').object3D.traverse(o => {
     if (!o.isMesh || !o.material || !o.material.color) return;
     const hex = o.userData.origHex || (o.userData.origHex = o.material.color.getHexString());
@@ -219,14 +188,14 @@ function cmState(code) {
     if (ent && ent.classList && ent.classList.contains('inner') && regions.box) { o.userData.shade = 0.45; regions.box.meshes.push(o); return; }
     for (const r of Object.keys(map)) if (map[r].includes(hex)) regions[r].meshes.push(o);
   });
-  const n = Object.keys(regions).length;
   const st = {
     code, mk, page, regions, toy: mk.querySelector('.toy'), model: mk.querySelector('.model'),
-    need: n >= 4 ? n - 1 : n, awake: false, zzz: null, lastSeen: 0, seenSince: 0, greeted: false,
+    lookUntil: 0, locked: false, lastSeen: -1e9, seenSince: 0, lastFull: 0,
     buttons: PAGE.buttons.map(b => ({ ...b, disc: null, n: 0, hot: 0, cold: 0, pressed: false, since: 0 })),
   };
+  // until the colours are read, the toy is plain white, like the uncoloured drawing
+  Object.values(regions).forEach(r => { r.cur = PAPER_WHITE.slice(); r.shown = r.cur.slice(); paint(r, r.cur); });
   CM.pages[code] = st;
-  cmSleep(st);
   return st;
 }
 
@@ -238,66 +207,27 @@ function paint(reg, rgb) {
   });
 }
 
-// asleep: grey, still, Zzz
-function cmSleep(st) {
-  st.awake = false; st.greeted = false;
-  Object.values(st.regions).forEach(r => { r.coloured = false; r.streak = 0; r.cur = SLEEP_GREY.slice(); r.shown = r.cur.slice(); paint(r, r.cur); });
-  st.buttons.forEach(b => Object.assign(b, { disc: null, n: 0, hot: 0, cold: 0, pressed: false }));
-  st.model.removeAttribute('spin');
-  st.model.setAttribute('rotation', '0 0 0');
-  if (!st.zzz) {
-    st.zzz = document.createElement('a-entity'); st.zzz.setAttribute('sleep-z', '');
-    st.zzz.setAttribute('position', `0.3 ${((TOY_TOP[st.toy.dataset.kind] || 1) + 0.1).toFixed(2)} 0`); st.model.appendChild(st.zzz);
-  }
-  CM.log('sleep ' + st.code);
+// read the colours again for a moment (a page came into view, or the colours button)
+function cmLook(st, now, quiet) {
+  st.lookUntil = now + LOOK_FOR; st.locked = false;
+  if (!quiet) CM.say('Let me look at your colours...');
+  CM.log('look ' + st.code);
 }
-
-function cmWake(st) {
-  if (st.awake) return;
-  st.awake = true;
-  if (st.zzz) { st.zzz.parentNode && st.zzz.parentNode.removeChild(st.zzz); st.zzz = null; }
-  st.model.setAttribute('spin', '');
-  delete st.toy.dataset.busy;
-  act(st.toy); fx(st.toy, 'confetti'); fx(st.toy, 'bigsparkles');
-  setTimeout(() => SFX.play('win'), 400);
-  CM.say(`Your ${st.page.name.toLowerCase()} is awake! Press the magic buttons on your paper!`);
-  CM.log('wake ' + st.code);
-}
-
-// a part was coloured for the first time
-function cmPart(st, r) {
-  const done = Object.values(st.regions).filter(x => x.coloured).length;
-  SFX.play('part', done - 1);
-  // sparkle on that part of the toy
-  const box = new AFRAME.THREE.Box3(), c = new AFRAME.THREE.Vector3();
-  st.regions[r].meshes.forEach(m => box.expandByObject(m));
-  if (!box.isEmpty()) { box.getCenter(c); st.model.object3D.worldToLocal(c); fx(st.toy, 'partsparkle', `${c.x.toFixed(3)} ${c.y.toFixed(3)} ${c.z.toFixed(3)}`); }
-  CM.log('part ' + st.code + ' ' + r);
-  if (st.awake) return;
-  if (done >= st.need) return cmWake(st);
-  const left = st.need - done;
-  CM.say(`The ${PART_NAMES[r] || r} is coloured! ${left} more part${left > 1 ? 's' : ''}!`);
+// the colours are read: they stay now
+function cmLock(st) {
+  st.locked = true;
+  fx(st.toy, 'bigsparkles'); SFX.play('sparkle');
+  CM.say(`Your ${st.page.name.toLowerCase()}! Tap the buttons to play!`);
+  CM.log('lock ' + st.code);
 }
 
 function cmButton(st, id) {
   CM.log('button ' + st.code + ' ' + id);
-  if (!st.awake) { act(st.toy, 'sleepy'); CM.say('Zzz... colour me first to wake me up!'); return; }
   const line = act(st.toy, id === 'star' ? undefined : id === 'note' ? 'dance' : 'love');
   if (line) CM.say(line);
 }
-
-// the child taps the screen on a colouring-page toy
-function cmTap(code) {
-  const st = cmState(code);
-  if (!st.awake) { act(st.toy, 'sleepy'); CM.say('Zzz... colour me to wake me up!'); return; }
-  const line = act(st.toy); if (line) CM.say(line);
-}
-
-function cmFound(code) {
-  const st = cmState(code);
-  if (st.awake) CM.say(`Hello again, ${st.page.name.toLowerCase()}!`);
-  else if (!st.greeted) { st.greeted = true; CM.say(`Zzz... I'm a sleepy ${st.page.name.toLowerCase()}. Colour me to wake me up!`); }
-}
+function cmTap(code) { const st = cmState(code); const line = act(st.toy); if (line) CM.say(line); }
+function cmRecolour(code) { const st = cmState(code); cmLook(st, performance.now()); }
 
 function cmFriends(a, b) {
   CM.flying = true; CM.friendsNext = performance.now() + FRIENDS_EVERY;
@@ -308,9 +238,6 @@ function cmFriends(a, b) {
   a.mk.sceneEl.appendChild(e);
   CM.log('friends ' + a.code + ' ' + b.code);
 }
-
-// teacher: hold Bluro's head for 3 seconds to wake every toy in view
-function cmWakeAll() { Object.values(CM.pages).forEach(st => { if (st.mk.object3D.visible) cmWake(st); }); }
 
 // the 4 outer corners of the marker's black square, measured in this camera picture (AR.js smooths its pose, so it lags a little)
 function findMarkerCorners(img, pred) {
@@ -370,7 +297,7 @@ function startColourMagic(scene, say) {
   const btnPts = PAGE.buttons.map(b => [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const a = k * Math.PI / 4 + Math.PI / 8; return cmToMarker(b.x + Math.cos(a) * 0.85, b.y + Math.sin(a) * 0.85); }));
   window.__colourDebug = {};
 
-  // the colours of the drawing (full camera picture; every 0.3 s while asleep, 0.6 s when awake)
+  // the colours of the drawing (full camera picture, every 0.3 s while looking)
   const readPage = (st, img, Hb, white, now) => {
     st.lastFull = now;
     const pred = frameMk.map(([x, z]) => applyH(Hb, x, z));
@@ -390,10 +317,8 @@ function startColourMagic(scene, say) {
       if (!got.length) continue;
       const col = got.filter(Boolean);
       const target = col.length >= Math.max(1, got.length / 3) ? [0, 1, 2].map(i => col.reduce((a, c) => a + c[i], 0) / col.length) : null;
-      reg.streak = target ? reg.streak + 1 : 0;
-      if (!reg.coloured && reg.streak >= 3) { reg.coloured = true; cmPart(st, r); }
-      const show = reg.coloured ? (target || reg.cur) : (st.awake ? PAPER_WHITE : SLEEP_GREY);
-      reg.cur = reg.cur ? reg.cur.map((a, i) => a + (show[i] - a) * 0.5) : show.slice();
+      const show = target || PAPER_WHITE;
+      reg.cur = reg.cur ? reg.cur.map((a, i) => a + (show[i] - a) * 0.6) : show.slice();
       if (!reg.shown || dist(reg.cur, reg.shown) > 1) { reg.shown = reg.cur.slice(); paint(reg, reg.cur); }   // repaint only when it changes
     }
   };
@@ -426,17 +351,15 @@ function startColourMagic(scene, say) {
   const step = (now) => {
     const video = document.querySelector('video'); if (!video || !video.videoWidth) return;
     const live = Object.keys(COLOUR_PAGES).map(code => document.getElementById('m' + code)).filter(mk => mk && mk.object3D.visible).map(mk => cmState(mk.id.slice(1)));
-    // toys out of view for a while fall asleep again (the next child gets a sleeping toy)
-    Object.values(CM.pages).forEach(st => { if (st.awake || Object.values(st.regions).some(r => r.coloured)) if (!st.mk.object3D.visible && now - st.lastSeen > RESET_AFTER) cmSleep(st); });
     if (!live.length) return;
     W = CW; H = Math.round(CW * video.videoHeight / video.videoWidth);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     ctx.drawImage(video, 0, 0, W, H);
     scene.camera.updateMatrixWorld();
-    const due = st => now - (st.lastFull || 0) > (st.awake ? 600 : 300);
+    const due = st => !st.locked && now - (st.lastFull || 0) > 280;
     const fullImg = live.some(due) ? { d: ctx.getImageData(0, 0, W, H).data, x0: 0, y0: 0, w: W, h: H } : null;
     live.forEach(st => {
-      if (now - st.lastSeen > 1500) st.seenSince = now;
+      if (now - st.lastSeen > 1500) { st.seenSince = now; cmLook(st, now, true); }   // (back) in view: read the colours
       st.lastSeen = now;
       st.mkPx = MK.map(([x, z]) => toPx(st.mk, x, z));
       let img = fullImg;
@@ -455,9 +378,10 @@ function startColourMagic(scene, say) {
       const cmPx = Math.hypot(st.mkMeasured[1][0] - st.mkMeasured[0][0], st.mkMeasured[1][1] - st.mkMeasured[0][1]) / PAGE.msize;
       readButtons(st, img, Hb, white, cmPx, now);
       if (fullImg && due(st)) readPage(st, fullImg, Hb, white, now);
+      if (!st.locked && now > st.lookUntil && st.lastFull) cmLock(st);
     });
-    // friends: two different pages in view together, both awake
-    const ready = live.filter(st => st.awake && now - st.seenSince > 1200);
+    // friends: two different pages in view together
+    const ready = live.filter(st => st.locked && now - st.seenSince > 1200);
     if (ready.length >= 2 && !CM.flying && now > CM.friendsNext) cmFriends(ready[0], ready[1]);
   };
   let last = 0;

@@ -43,3 +43,12 @@ html { background: #061433; }
 #turn { display: none; position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 12; pointer-events: none;
   background: #ffffffe6; color: #003471; font-weight: bold; font-size: 18px; padding: 8px 18px; border-radius: 999px; box-shadow: 0 4px 12px #0003; white-space: nowrap; }
 @media (orientation: portrait) { #turn { display: block; } }
+
+/* on-screen buttons (gifts page) */
+.controls { position: fixed; left: 0; right: 0; bottom: 14px; z-index: 15; display: flex; justify-content: center; align-items: center; gap: 12px; pointer-events: none; }
+.controls button { pointer-events: auto; width: 68px; height: 68px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 5px 0 #00A7D3, 0 6px 14px #0004; display: flex; align-items: center; justify-content: center; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.controls button:active { transform: translateY(3px); box-shadow: 0 2px 0 #00A7D3, 0 3px 8px #0004; }
+.controls svg { width: 40px; height: 40px; }
+.controls .gap { width: 18px; }
+@media (max-width: 560px) { .controls button { width: 52px; height: 52px; } .controls svg { width: 30px; height: 30px; } .controls { gap: 8px; } .controls .gap { width: 6px; } }
+#turn { bottom: 100px; }
