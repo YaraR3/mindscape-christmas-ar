@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bluro's Secret Code Gifts</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="img/bluro-head.png">
+<script src="lib/aframe.min.js"></script>
+<script src="lib/aframe-ar.js"></script>
+<script src="common.js"></script>
+</head>
+<body>
+<div id="start">
+  <img class="logo" src="img/logo.png" alt="Mindscape">
+  <img class="bluro" src="img/bluro-wave.png" alt="Bluro">
+  <h1>SECRET CODE GIFTS</h1>
+  <p>Point the magic window at a code card</p>
+  <button>Let's go!</button>
+</div>
+<div class="hud top"><img class="head" src="img/bluro-head.png" alt=""><div class="bubble" id="say">Show me a code card!</div></div>
+<div class="hud bottom"><div class="pill">Tap it to make it jingle!</div></div>
+<div id="stage"></div>
+
+<script>
+// ---- Code cards (AR.js 3x3 barcode values) ----
+// Demo cards: printed by the teacher (used in the story deck and the first 10 minutes).
+const DEMO = {
+  63: { name: 'Snowman', make: () => MODELS.snowman() },
+  47: { name: 'Christmas tree', make: () => MODELS.tree() },
+  59: { name: 'Dancing gift', make: () => MODELS.gift('#009FD6', '#FFFFFF') },
+};
+// Gift recipes: the codes children colour (see the recipe sheet).
+const RECIPES = {
+  5:  { name: 'Teddy bear', make: () => MODELS.teddy() },
+  12: { name: 'Toy train', make: () => MODELS.train() },
+  36: { name: 'Rocket', make: () => MODELS.rocket() },
+  17: { name: 'Drum', make: () => MODELS.drum() },
+  10: { name: 'Ball', make: () => MODELS.ball('#1E8A4C') },
+  21: { name: 'Golden star', make: () => MODELS.bigStar() },
+  48: { name: 'Gift box', make: () => MODELS.gift() },
+  42: { name: 'Snowman', make: () => MODELS.snowman('#2F6FD6') },
+};
+// Any other code is a surprise, so every colouring gives something.
+const SURPRISES = [
+  { name: 'Red Christmas ball', make: () => MODELS.ornament('#D7263D') },
+  { name: 'Blue Christmas ball', make: () => MODELS.ornament('#009FD6') },
+  { name: 'Gold bell', make: () => MODELS.bell() },
+  { name: 'Candy cane', make: () => MODELS.candyCane() },
+  { name: 'Purple gift', make: () => MODELS.gift('#7B4FD6', '#FFFFFF') },
+  { name: 'Pink ball', make: () => MODELS.ball('#F7A8B8') },
+  { name: 'Green gift', make: () => MODELS.gift('#1E8A4C', '#D7263D') },
+  { name: 'Gold Christmas ball', make: () => MODELS.ornament('#F5B700') },
+];
+function itemFor(id) {
+  if (id === 0) return { name: 'Empty box... colour your code first!', make: () => MODELS.openBox(), empty: true };
+  return DEMO[id] || RECIPES[id] || Object.assign({ surprise: true }, SURPRISES[id % SURPRISES.length]);
+}
+
+startAR(() => {
+  let m = '';
+  for (let id = 0; id < 64; id++) m += markerHTML(id, itemFor(id).make());
+  return m;
+}, (scene) => {
+  const say = document.getElementById('say');
+  let last = 0;
+  for (let id = 0; id < 64; id++) {
+    const mk = document.getElementById('m' + id), it = itemFor(id);
+    mk.addEventListener('markerFound', () => {
+      say.textContent = it.surprise ? `Surprise! ${it.name}!` : it.empty ? it.name : `Hooray! ${it.name}!`;
+      if (Date.now() - last > 2500) { SFX.play(it.empty ? 'oops' : it.surprise ? 'sparkle' : 'found'); last = Date.now(); }
+    });
+    mk.querySelector('.clickable').addEventListener('click', () => { pop(mk); SFX.play('jingle'); });
+  }
+});
+</script>
+</body>
+</html>
