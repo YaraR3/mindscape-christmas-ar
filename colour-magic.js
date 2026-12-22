@@ -115,7 +115,7 @@ const PAPER_WHITE = [255, 255, 255];
 const LOOK_FOR = 2500;              // ms the camera reads the colours after a page appears; then the colours stay
 const FRIENDS_EVERY = 12000;        // ms between two friends games
 // how tall each toy is (toy units), so the friends star flies just above it
-const TOY_TOP = { gift: 0.95, teddy: 1.0, train: 0.8, rocket: 1.25, drum: 1.0, ball: 0.75, star: 1.0, snowman: 1.45 };
+const TOY_TOP = { gift: 0.95, teddy: 1.05, train: 0.8, rocket: 1.25, drum: 1.0, ball: 0.75, star: 1.0, snowman: 1.45 };
 
 // ---------- a magic star that flies from one toy to another (friends mode) ----------
 AFRAME.registerComponent('friend-fly', {

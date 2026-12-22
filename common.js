@@ -20,10 +20,12 @@ AFRAME.registerComponent('star-geo', {
 // ---------- primitive helpers ----------
 const P = {
   box: (w, h, d, x, y, z, c, extra = '') => `<a-box width="${w}" height="${h}" depth="${d}" position="${x} ${y} ${z}" color="${c}" ${extra}></a-box>`,
-  sph: (r, x, y, z, c, extra = '') => `<a-sphere radius="${r}" position="${x} ${y} ${z}" color="${c}" segments-width="20" segments-height="14" ${extra}></a-sphere>`,
+  // small spheres (eyes, buttons, berries) need far fewer triangles
+  sph: (r, x, y, z, c, extra = '') => `<a-sphere radius="${r}" position="${x} ${y} ${z}" color="${c}" ${/segments-width/.test(extra) ? '' : r < 0.06 ? 'segments-width="10" segments-height="8"' : 'segments-width="20" segments-height="14"'} ${extra}></a-sphere>`,
   cyl: (r, h, x, y, z, c, rot = '0 0 0', extra = '') => `<a-cylinder radius="${r}" height="${h}" position="${x} ${y} ${z}" rotation="${rot}" color="${c}" segments-radial="24" ${extra}></a-cylinder>`,
   cone: (rb, rt, h, x, y, z, c, rot = '0 0 0', extra = '') => `<a-cone radius-bottom="${rb}" radius-top="${rt}" height="${h}" position="${x} ${y} ${z}" rotation="${rot}" color="${c}" segments-radial="24" ${extra}></a-cone>`,
   tor: (r, t, x, y, z, c, rot = '90 0 0', arc = 360) => `<a-torus radius="${r}" radius-tubular="${t}" arc="${arc}" position="${x} ${y} ${z}" rotation="${rot}" color="${c}" segments-tubular="32"></a-torus>`,
+  ell: (rx, ry, rz, x, y, z, c, extra = '') => `<a-sphere radius="1" scale="${rx} ${ry} ${rz}" position="${x} ${y} ${z}" color="${c}" ${Math.max(rx, ry, rz) < 0.06 ? 'segments-width="10" segments-height="8"' : 'segments-width="18" segments-height="12"'} ${extra}></a-sphere>`,
   star: (r, x, y, z, c = '#F5B700', extra = '') => `<a-entity star-geo="r:${r}; color:${c}" position="${x} ${y} ${z}" ${extra}></a-entity>`,
   // a group; "cls" names the part that an action moves
   g: (cls, pos, inner, rot = '0 0 0') => `<a-entity class="${cls}" position="${pos}" rotation="${rot}">${inner}</a-entity>`,
@@ -50,82 +52,189 @@ const MODELS = {
       // ribbon only on the outside faces
       P.box(0.14, Ht, 0.012, 0, Ht / 2, o + 0.006, rib) + P.box(0.14, Ht, 0.012, 0, Ht / 2, -o - 0.006, rib) +
       P.box(0.012, Ht, 0.14, o + 0.006, Ht / 2, 0, rib) + P.box(0.012, Ht, 0.14, -o - 0.006, Ht / 2, 0, rib) +
+      // a little gift tag hanging on the front
+      P.box(0.13, 0.085, 0.008, 0.21, 0.36, o + 0.006, '#FFFDF4', 'rotation="0 0 -12"') + P.cyl(0.006, 0.12, 0.13, 0.43, o + 0.006, '#C8A24A', '0 0 55') +
+      P.sph(0.012, 0.165, 0.38, o + 0.012, '#C8A24A') +
       P.g('surprise', '0 0.25 0', P.star(0.2, 0, 0, 0, '#F5B700', 'class="glow"'), '0 0 0').replace('class="surprise"', 'class="surprise" scale="0.01 0.01 0.01"') +
       P.g('lid', '0 0.55 -0.39',
         P.box(0.78, 0.14, 0.78, 0, 0.07, 0.39, c) + P.box(0.14, 0.175, 0.83, 0, 0.07, 0.39, rib) + P.box(0.83, 0.175, 0.14, 0, 0.07, 0.39, rib) +
-        P.tor(0.13, 0.04, -0.12, 0.23, 0.39, rib, '0 0 30') + P.tor(0.13, 0.04, 0.12, 0.23, 0.39, rib, '0 0 -30')));
+        // a big bow: two loops, two tails and a knot
+        P.ell(0.15, 0.09, 0.05, -0.13, 0.24, 0.39, rib, 'rotation="0 0 25"') + P.ell(0.15, 0.09, 0.05, 0.13, 0.24, 0.39, rib, 'rotation="0 0 -25"') +
+        P.box(0.06, 0.014, 0.2, -0.07, 0.15, 0.5, rib, 'rotation="0 25 0"') + P.box(0.06, 0.014, 0.2, 0.07, 0.15, 0.5, rib, 'rotation="0 -25 0"') +
+        P.sph(0.055, 0, 0.215, 0.39, rib)));
   },
   openBox: () => toy('empty',
     P.box(0.7, 0.05, 0.7, 0, 0.03, 0, '#C9B79C') + P.box(0.7, 0.4, 0.05, 0, 0.2, 0.33, '#C9B79C') + P.box(0.7, 0.4, 0.05, 0, 0.2, -0.33, '#C9B79C') +
     P.box(0.05, 0.4, 0.7, 0.33, 0.2, 0, '#C9B79C') + P.box(0.05, 0.4, 0.7, -0.33, 0.2, 0, '#C9B79C')),
   // waves his right arm and his hat hops
-  snowman: (scarf = '#D7263D') => toy('snowman',
-    P.sph(0.3, 0, 0.3, 0, '#FFFFFF') + P.sph(0.22, 0, 0.74, 0, '#FFFFFF') + P.sph(0.16, 0, 1.08, 0, '#FFFFFF') +
-    P.cone(0.04, 0.0, 0.18, 0, 1.08, 0.22, '#F28C28', '90 0 0') +
-    P.sph(0.025, -0.06, 1.13, 0.14, '#222') + P.sph(0.025, 0.06, 1.13, 0.14, '#222') +
-    P.sph(0.03, 0, 0.8, 0.21, '#222') + P.sph(0.03, 0, 0.68, 0.22, '#222') +
-    P.tor(0.15, 0.04, 0, 0.94, 0, scarf) +
-    P.g('hat', '0 1.22 0', P.cyl(0.2, 0.03, 0, 0, 0, '#2B2B2B') + P.cyl(0.12, 0.2, 0, 0.11, 0, '#2B2B2B')) +
-    P.cyl(0.02, 0.45, -0.38, 0.85, 0, '#8B5A2B', '0 0 60') +
-    P.g('arm', '0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B'), '0 0 -60')),
+  snowman: (scarf = '#D7263D') => {
+    const coal = (x, y, z, r = 0.022) => P.sph(r, x, y, z, '#222');
+    let smile = '';
+    for (let i = 0; i < 5; i++) { const a = Math.PI * (1.2 + i * 0.15); smile += coal((Math.cos(a) * 0.07).toFixed(3), (1.03 + Math.sin(a) * 0.04 + 0.04).toFixed(3), (0.158 - Math.abs(i - 2) * 0.012).toFixed(3), 0.015); }
+    const twigs = (side) => P.cyl(0.012, 0.12, side * 0.04, 0.33, 0, '#8B5A2B', `0 0 ${side * 40}`) + P.cyl(0.012, 0.1, -side * 0.035, 0.24, 0, '#8B5A2B', `0 0 ${-side * 40}`);
+    return toy('snowman',
+      P.sph(0.3, 0, 0.3, 0, '#FFFFFF') + P.sph(0.22, 0, 0.74, 0, '#FFFFFF') + P.sph(0.16, 0, 1.08, 0, '#FFFFFF') +
+      // carrot nose, coal eyes with a shine, coal smile, coal buttons
+      P.cone(0.04, 0.0, 0.2, 0, 1.08, 0.23, '#F28C28', '90 0 0') +
+      coal(-0.06, 1.14, 0.135, 0.026) + coal(0.06, 1.14, 0.135, 0.026) + P.sph(0.008, -0.052, 1.15, 0.16, '#F8F8F8') + P.sph(0.008, 0.068, 1.15, 0.16, '#F8F8F8') +
+      smile +
+      coal(0, 0.84, 0.205, 0.03) + coal(0, 0.72, 0.22, 0.03) + coal(0, 0.42, 0.29, 0.032) +
+      // scarf with two hanging ends
+      P.tor(0.15, 0.045, 0, 0.94, 0, scarf) + P.box(0.07, 0.24, 0.035, 0.07, 0.8, 0.17, scarf, 'rotation="10 0 -8"') + P.box(0.07, 0.2, 0.035, 0.13, 0.82, 0.14, scarf, 'rotation="10 0 12"') +
+      // top hat with a red band and a holly leaf
+      P.g('hat', '0 1.22 0', P.cyl(0.2, 0.03, 0, 0, 0, '#2B2B2B') + P.cyl(0.12, 0.2, 0, 0.11, 0, '#2B2B2B') + P.cyl(0.123, 0.045, 0, 0.04, 0, '#C8102E') +
+        P.ell(0.04, 0.018, 0.012, 0.07, 0.05, 0.1, '#1E8A4C', 'rotation="0 0 30"') + P.sph(0.016, 0.04, 0.06, 0.115, '#E8203A')) +
+      // stick arms with little twigs
+      P.g('', '-0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B') + twigs(-1), '0 0 60') +
+      P.g('arm', '0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B') + twigs(1), '0 0 -60'));
+  },
   // the lights are off until you tap: then they switch on and twinkle
   tree: (withStar = true) => {
-    let o = P.cyl(0.08, 0.2, 0, 0.1, 0, '#8B5A2B') + P.cone(0.48, 0.05, 0.55, 0, 0.45, 0, '#1E8A4C') +
-      P.cone(0.38, 0.04, 0.5, 0, 0.78, 0, '#146B39') + P.cone(0.27, 0.0, 0.45, 0, 1.06, 0, '#1E8A4C');
+    let o = P.cone(0.17, 0.13, 0.18, 0, 0.09, 0, '#C8102E') + P.tor(0.17, 0.018, 0, 0.18, 0, '#F5B700') +   // red pot with a gold rim
+      P.cyl(0.07, 0.12, 0, 0.22, 0, '#8B5A2B') +
+      P.cone(0.48, 0.05, 0.55, 0, 0.5, 0, '#1E8A4C') + P.cone(0.38, 0.04, 0.5, 0, 0.83, 0, '#146B39') + P.cone(0.27, 0.0, 0.45, 0, 1.11, 0, '#1E8A4C') +
+      // gold tinsel around each layer
+      P.tor(0.335, 0.016, 0, 0.42, 0, '#F5C542') + P.tor(0.262, 0.016, 0, 0.76, 0, '#F5C542') + P.tor(0.168, 0.016, 0, 1.06, 0, '#F5C542') +
+      // two presents under the tree
+      P.box(0.16, 0.13, 0.16, 0.32, 0.065, 0.22, '#7B4FD6') + P.box(0.035, 0.135, 0.165, 0.32, 0.065, 0.22, '#FFD23F') +
+      P.box(0.13, 0.11, 0.13, -0.3, 0.055, 0.25, '#009FD6', 'rotation="0 20 0"') + P.box(0.03, 0.115, 0.135, -0.3, 0.055, 0.25, '#FFFFFF', 'rotation="0 20 0"');
     const cols = ['#FF3B4E', '#FFD23F', '#28C4FF', '#FFFFFF', '#FF8FB1'];   // lights on
     const OFF = ['#6E3A40', '#6E6040', '#3A5A6E', '#7A7A7A', '#6E4A58'];    // lights off
     for (let i = 0; i < 18; i++) {
-      const t = i / 18, y = 0.28 + t * 0.88, r = 0.44 * (1 - t * 0.78) + 0.02, a = i * 2.4;
+      const t = i / 18, y = 0.33 + t * 0.88, r = 0.44 * (1 - t * 0.78) + 0.02, a = i * 2.4;
       o += P.sph(0.045, (Math.cos(a) * r).toFixed(3), y.toFixed(3), (Math.sin(a) * r).toFixed(3), OFF[i % 5],
         `class="glow bulb" material="color:${OFF[i % 5]}; emissive:${cols[i % 5]}; emissiveIntensity:0.05; roughness:0.4"`);
     }
-    if (withStar) o += P.g('topstar', '0 1.38 0', P.star(0.14, 0, 0, 0, '#F5B700', 'class="glow"'));
+    if (withStar) o += P.g('topstar', '0 1.43 0', P.star(0.14, 0, 0, 0, '#F5B700', 'class="glow"'));
     return toy('tree', o);
   },
   // gives a big hug: squeezes and wiggles
-  teddy: () => toy('teddy', P.g('body', '0 0 0',
-    P.sph(0.28, 0, 0.3, 0, '#A86C3C') + P.sph(0.2, 0, 0.7, 0, '#A86C3C') + P.sph(0.07, -0.15, 0.86, 0, '#A86C3C') + P.sph(0.07, 0.15, 0.86, 0, '#A86C3C') +
-    P.sph(0.08, 0, 0.66, 0.16, '#E9C9A3') + P.sph(0.03, 0, 0.69, 0.23, '#222') + P.sph(0.025, -0.07, 0.76, 0.17, '#222') + P.sph(0.025, 0.07, 0.76, 0.17, '#222') +
-    P.g('armL', '-0.22 0.48 0.05', P.sph(0.1, -0.06, -0.08, 0, '#A86C3C')) + P.g('armR', '0.22 0.48 0.05', P.sph(0.1, 0.06, -0.08, 0, '#A86C3C')) +
-    P.sph(0.11, -0.15, 0.06, 0.12, '#A86C3C') + P.sph(0.11, 0.15, 0.06, 0.12, '#A86C3C') +
-    P.tor(0.12, 0.03, 0, 0.52, 0, '#D7263D'))),
+  teddy: () => {
+    const F = '#A86C3C', M = '#E9C9A3', B = '#D7263D';
+    return toy('teddy', P.g('body', '0 0 0',
+      // legs with paw pads
+      P.ell(0.12, 0.1, 0.15, -0.15, 0.1, 0.08, F) + P.ell(0.12, 0.1, 0.15, 0.15, 0.1, 0.08, F) +
+      P.ell(0.07, 0.065, 0.02, -0.15, 0.1, 0.225, M) + P.ell(0.07, 0.065, 0.02, 0.15, 0.1, 0.225, M) +
+      // round body with a light tummy
+      P.ell(0.27, 0.3, 0.24, 0, 0.38, 0, F) + P.ell(0.17, 0.2, 0.07, 0, 0.35, 0.19, M) +
+      // arms
+      P.g('armL', '-0.24 0.5 0.03', P.ell(0.08, 0.15, 0.08, -0.04, -0.1, 0.03, F), '0 0 -15') +
+      P.g('armR', '0.24 0.5 0.03', P.ell(0.08, 0.15, 0.08, 0.04, -0.1, 0.03, F), '0 0 15') +
+      // head, ears with light insides
+      P.sph(0.21, 0, 0.8, 0, F) +
+      P.sph(0.075, -0.16, 0.97, 0, F) + P.sph(0.075, 0.16, 0.97, 0, F) +
+      P.ell(0.045, 0.045, 0.02, -0.16, 0.97, 0.065, M) + P.ell(0.045, 0.045, 0.02, 0.16, 0.97, 0.065, M) +
+      // face: muzzle, nose, smile, eyes with a shine
+      P.ell(0.1, 0.075, 0.07, 0, 0.74, 0.17, M) + P.ell(0.04, 0.03, 0.025, 0, 0.775, 0.235, '#222') +
+      P.tor(0.035, 0.008, 0, 0.73, 0.243, '#222', '0 0 180', 180) +
+      P.sph(0.03, -0.075, 0.86, 0.17, '#222') + P.sph(0.03, 0.075, 0.86, 0.17, '#222') +
+      P.sph(0.01, -0.067, 0.87, 0.197, '#FFFFFF') + P.sph(0.01, 0.083, 0.87, 0.197, '#FFFFFF') +
+      // bow tie
+      P.cone(0.06, 0.006, 0.11, -0.06, 0.59, 0.2, B, '0 0 -90') + P.cone(0.06, 0.006, 0.11, 0.06, 0.59, 0.2, B, '0 0 90') + P.sph(0.028, 0, 0.59, 0.21, B)));
+  },
   // drives forward and back, wheels turn, smoke puffs
-  train: () => toy('train', P.g('body', '0 0 0',
-    P.box(0.9, 0.12, 0.4, 0, 0.16, 0, '#222') + P.cyl(0.15, 0.5, -0.12, 0.37, 0, '#D7263D', '0 0 90') +
-    P.box(0.3, 0.45, 0.42, 0.28, 0.44, 0, '#1E8A4C') + P.box(0.36, 0.05, 0.48, 0.28, 0.69, 0, '#222') +
-    P.cyl(0.05, 0.2, -0.28, 0.6, 0, '#222') + P.box(0.12, 0.12, 0.43, 0.28, 0.5, 0, '#9FD3F2') +
-    [-0.3, -0.05, 0.25].map(x => P.g('wheel', `${x} 0.1 0`, P.cyl(0.09, 0.44, 0, 0, 0, '#F5B700', '90 0 0') + P.box(0.03, 0.12, 0.45, 0, 0, 0, '#B07D00')) ).join('') +
-    [0, 1, 2].map(i => P.sph(0.07, -0.28, 0.75, 0, '#DDDDDD', `class="puff" scale="0.01 0.01 0.01" material="transparent:true; opacity:0.9"`)).join(''))),
+  train: () => {
+    const D = '#222', R = '#D7263D', G = '#1E8A4C', Y = '#F5B700', Wn = '#9FD3F2', DK = '#3A3A3A';
+    return toy('train', P.g('body', '0 0 0',
+      P.box(0.95, 0.1, 0.42, 0, 0.17, 0, D) +
+      // boiler with dark bands, a dome, a dark front and a headlight
+      P.cyl(0.16, 0.52, -0.13, 0.38, 0, R, '0 0 90') +
+      P.tor(0.163, 0.012, -0.3, 0.38, 0, DK, '0 90 0') + P.tor(0.163, 0.012, 0.04, 0.38, 0, DK, '0 90 0') +
+      P.cyl(0.165, 0.025, -0.4, 0.38, 0, DK, '0 0 90') +
+      P.cyl(0.045, 0.04, -0.425, 0.44, 0, '#FFF3B0', '0 0 90', 'class="glow" material="color:#FFF3B0; emissive:#FFE27A; emissiveIntensity:0.8"') +
+      P.sph(0.07, -0.05, 0.53, 0, R) +
+      // chimney with a wide top
+      P.cyl(0.05, 0.18, -0.28, 0.6, 0, D) + P.cone(0.06, 0.09, 0.06, -0.28, 0.72, 0, D) +
+      // cabin with windows, roof
+      P.box(0.32, 0.42, 0.42, 0.28, 0.44, 0, G) +
+      P.box(0.14, 0.13, 0.425, 0.28, 0.53, 0, Wn) + P.box(0.01, 0.12, 0.12, 0.115, 0.53, 0.1, Wn) + P.box(0.01, 0.12, 0.12, 0.115, 0.53, -0.1, Wn) +
+      P.box(0.4, 0.05, 0.5, 0.28, 0.68, 0, D) +
+      // cow-catcher and buffers at the front
+      P.box(0.1, 0.12, 0.38, -0.5, 0.14, 0, DK, 'rotation="0 0 35"') +
+      P.cyl(0.025, 0.06, -0.49, 0.2, 0.12, DK, '0 0 90') + P.cyl(0.025, 0.06, -0.49, 0.2, -0.12, DK, '0 0 90') +
+      // wheels with a hub and a spoke; a rod joins them
+      [-0.3, -0.05, 0.25].map(x => P.g('wheel', `${x} 0.1 0`, P.cyl(0.1, 0.46, 0, 0, 0, Y, '90 0 0') + P.cyl(0.04, 0.475, 0, 0, 0, DK, '90 0 0') + P.box(0.03, 0.17, 0.47, 0, 0, 0, '#B07D00'))).join('') +
+      P.box(0.58, 0.025, 0.02, -0.03, 0.1, 0.245, '#8A8F99') + P.box(0.58, 0.025, 0.02, -0.03, 0.1, -0.245, '#8A8F99') +
+      [0, 1, 2].map(i => P.sph(0.07, -0.28, 0.75, 0, '#DDDDDD', `class="puff" scale="0.01 0.01 0.01" material="transparent:true; opacity:0.9"`)).join('')));
+  },
   // blasts off and lands again
-  rocket: () => toy('rocket', P.g('body', '0 0 0',
-    P.cyl(0.17, 0.75, 0, 0.5, 0, '#F4F6F8') + P.cone(0.17, 0, 0.35, 0, 1.05, 0, '#D7263D') +
-    P.cyl(0.08, 0.04, 0, 0.62, 0.16, '#009FD6', '90 0 0') +
-    [0, 120, 240].map(a => `<a-entity rotation="0 ${a} 0">${P.box(0.04, 0.3, 0.22, 0, 0.2, 0.2, '#D7263D')}</a-entity>`).join('') +
-    P.g('flame', '0 0.12 0', P.cone(0.1, 0.03, 0.2, 0, -0.1, 0, '#FF8A00', '180 0 0', 'class="glow" material="color:#FF8A00; emissive:#FF5A00; emissiveIntensity:0.9"')))),
+  rocket: () => {
+    const Wt = '#F4F6F8', R = '#D7263D';
+    return toy('rocket', P.g('body', '0 0 0',
+      P.cyl(0.17, 0.75, 0, 0.5, 0, Wt) + P.cone(0.17, 0, 0.35, 0, 1.05, 0, R) + P.sph(0.022, 0, 1.225, 0, '#C9CED6') +
+      // red stripes
+      P.tor(0.172, 0.016, 0, 0.3, 0, R) + P.tor(0.172, 0.016, 0, 0.8, 0, R) +
+      // porthole: silver frame, blue glass with a shine
+      P.tor(0.075, 0.016, 0, 0.6, 0.168, '#AEB6C2', '0 0 0') + P.cyl(0.068, 0.03, 0, 0.6, 0.162, '#009FD6', '90 0 0') + P.sph(0.016, -0.025, 0.625, 0.18, '#FFFFFF') +
+      // three fins with a rounded tip
+      [0, 120, 240].map(a => `<a-entity rotation="0 ${a} 0">${P.box(0.04, 0.3, 0.22, 0, 0.2, 0.2, R)}</a-entity>`).join('') +
+      // engine nozzle and a two-colour flame
+      P.cone(0.13, 0.09, 0.1, 0, 0.08, 0, '#7A8494') +
+      P.g('flame', '0 0.04 0',
+        P.cone(0.1, 0.03, 0.22, 0, -0.1, 0, '#FF8A00', '180 0 0', 'class="glow" material="color:#FF8A00; emissive:#FF5A00; emissiveIntensity:0.9"') +
+        P.cone(0.05, 0.01, 0.15, 0, -0.06, 0, '#FFE27A', '180 0 0', 'class="glow" material="color:#FFE27A; emissive:#FFD23F; emissiveIntensity:1"'))));
+  },
   // the sticks play a drum roll
-  drum: () => toy('drum',
-    P.g('shell', '0 0 0', P.cyl(0.35, 0.42, 0, 0.21, 0, '#D7263D') + P.cyl(0.36, 0.02, 0, 0.43, 0, '#FFFFFF') +
-      P.tor(0.36, 0.03, 0, 0.42, 0, '#F5B700') + P.tor(0.36, 0.03, 0, 0.02, 0, '#F5B700')) +
-    P.g('stickL', '-0.32 0.48 0.05', P.cyl(0.02, 0.6, 0, 0.3, 0, '#8B5A2B') + P.sph(0.04, 0, 0.6, 0, '#F4E3C3'), '0 0 -40') +
-    P.g('stickR', '0.32 0.48 0.05', P.cyl(0.02, 0.6, 0, 0.3, 0, '#8B5A2B') + P.sph(0.04, 0, 0.6, 0, '#F4E3C3'), '0 0 40')),
+  drum: () => {
+    let cords = '';
+    for (let i = 0; i < 8; i++) {   // zig-zag cords around the drum
+      const am = (i * 45 + 22.5), tilt = i % 2 ? 32 : -32;
+      cords += `<a-entity rotation="0 ${am} 0">${P.cyl(0.008, 0.44, 0, 0.22, 0.355, '#F2F2F2', `0 0 ${tilt}`)}</a-entity>`;
+    }
+    let studs = '';
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; studs += P.sph(0.016, (Math.cos(a) * 0.375).toFixed(3), 0.42, (Math.sin(a) * 0.375).toFixed(3), '#F5B700'); }
+    return toy('drum',
+      P.g('shell', '0 0 0', P.cyl(0.35, 0.42, 0, 0.21, 0, '#D7263D') + P.cyl(0.36, 0.02, 0, 0.43, 0, '#FFFFFF') +
+        P.tor(0.36, 0.03, 0, 0.42, 0, '#F5B700') + P.tor(0.36, 0.03, 0, 0.02, 0, '#F5B700') + cords + studs) +
+      P.g('stickL', '-0.32 0.48 0.05', P.cyl(0.02, 0.6, 0, 0.3, 0, '#8B5A2B') + P.sph(0.045, 0, 0.6, 0, '#F4E3C3'), '0 0 -40') +
+      P.g('stickR', '0.32 0.48 0.05', P.cyl(0.02, 0.6, 0, 0.3, 0, '#8B5A2B') + P.sph(0.045, 0, 0.6, 0, '#F4E3C3'), '0 0 40'));
+  },
   // bounces
-  ball: (c = '#009FD6') => toy('ball', P.g('body', '0 0 0',
-    P.sph(0.35, 0, 0.36, 0, c) + P.tor(0.352, 0.03, 0, 0.36, 0, '#FFFFFF', '0 0 0') + P.tor(0.352, 0.03, 0, 0.36, 0, '#F5B700', '90 0 0'))),
-  // spins and shines
-  bigStar: () => toy('star', P.g('body', '0 0.55 0', P.star(0.42, 0, 0, 0, '#F5B700', 'class="glow"'))),
+  ball: (c = '#009FD6') => {
+    let stars = '';
+    [[0.21, 0.55, 0.22], [-0.24, 0.5, 0.2], [0.24, 0.2, 0.2], [-0.2, 0.17, 0.24]].forEach(([x, y, z], i) => {
+      stars += `<a-entity position="${x} ${y} ${z}" rotation="${-20 + i * 10} ${x > 0 ? 40 : -40} 0">${P.star(0.055, 0, 0, 0, '#FFD23F')}</a-entity>`;
+    });
+    return toy('ball', P.g('body', '0 0 0',
+      P.sph(0.35, 0, 0.36, 0, c, 'segments-width="28" segments-height="20"') + P.tor(0.352, 0.03, 0, 0.36, 0, '#FFFFFF', '0 90 0') + P.tor(0.352, 0.03, 0, 0.36, 0, '#F5B700', '90 0 0') +
+      stars + P.ell(0.07, 0.045, 0.02, -0.13, 0.55, 0.27, '#FDFDFD', 'rotation="20 -25 30" material="opacity: 0.7; transparent: true"')));
+  },
+  // spins and shines: a happy star
+  bigStar: () => toy('star', P.g('body', '0 0.55 0',
+    P.star(0.42, 0, 0, 0, '#F5B700', 'class="glow"') +
+    P.sph(0.035, -0.09, 0.06, 0.07, '#222') + P.sph(0.035, 0.09, 0.06, 0.07, '#222') +
+    P.sph(0.011, -0.08, 0.07, 0.1, '#FFFFFF') + P.sph(0.011, 0.1, 0.07, 0.1, '#FFFFFF') +
+    P.ell(0.04, 0.025, 0.01, -0.15, -0.02, 0.065, '#FF8FB1') + P.ell(0.04, 0.025, 0.01, 0.15, -0.02, 0.065, '#FF8FB1') +
+    P.tor(0.06, 0.012, 0, -0.03, 0.07, '#222', '0 0 180', 180))),
   // swings from the top and rings
   bell: () => toy('bell', P.g('swing', '0 0.82 0',
-    P.cone(0.32, 0.12, 0.5, 0, -0.47, 0, '#F5B700') + P.sph(0.12, 0, -0.2, 0, '#F5B700') + P.g('clapper', '0 -0.6 0', P.sph(0.08, 0, -0.14, 0, '#E09A00')) +
-    P.tor(0.1, 0.03, -0.1, -0.04, 0, '#D7263D', '0 0 30') + P.tor(0.1, 0.03, 0.1, -0.04, 0, '#D7263D', '0 0 -30'))),
+    P.cone(0.32, 0.12, 0.5, 0, -0.47, 0, '#F5B700') + P.sph(0.12, 0, -0.2, 0, '#F5B700') + P.tor(0.32, 0.03, 0, -0.72, 0, '#E09A00') +
+    P.g('clapper', '0 -0.6 0', P.sph(0.08, 0, -0.14, 0, '#E09A00')) +
+    P.tor(0.1, 0.03, -0.1, -0.04, 0, '#D7263D', '0 0 30') + P.tor(0.1, 0.03, 0.1, -0.04, 0, '#D7263D', '0 0 -30') +
+    // holly leaves and berries
+    P.ell(0.09, 0.035, 0.015, -0.13, -0.16, 0.09, '#1E8A4C', 'rotation="0 0 25"') + P.ell(0.09, 0.035, 0.015, 0.13, -0.16, 0.09, '#1E8A4C', 'rotation="0 0 -25"') +
+    P.sph(0.03, -0.03, -0.14, 0.12, '#E8203A') + P.sph(0.03, 0.03, -0.14, 0.12, '#E8203A') + P.sph(0.03, 0, -0.1, 0.12, '#E8203A'))),
   // hops and twirls
   candyCane: () => {
     let o = '';
     for (let i = 0; i < 8; i++) o += P.cyl(0.07, 0.1, 0.12, 0.05 + i * 0.1, 0, i % 2 ? '#FFFFFF' : '#D7263D');
-    return toy('cane', P.g('body', '0 0 0', o + P.tor(0.14, 0.07, -0.02, 0.8, 0, '#D7263D', '0 0 0', 180)));
+    // striped hook: short pieces along a half circle
+    const cx = -0.02, cy = 0.8, R = 0.14, n = 8;
+    for (let k = 0; k < n; k++) {
+      const th = (k + 0.5) / n * Math.PI, x = cx + R * Math.cos(th), y = cy + R * Math.sin(th);
+      o += P.cyl(0.07, (R * Math.PI / n * 1.12).toFixed(3), x.toFixed(3), y.toFixed(3), 0, k % 2 ? '#D7263D' : '#FFFFFF', `0 0 ${(th * 180 / Math.PI).toFixed(1)}`);
+    }
+    o += P.sph(0.07, cx - R, cy, 0, '#D7263D');
+    // a green bow
+    o += P.ell(0.06, 0.035, 0.02, 0.07, 0.62, 0.075, '#1E8A4C', 'rotation="0 0 25"') + P.ell(0.06, 0.035, 0.02, 0.17, 0.62, 0.075, '#1E8A4C', 'rotation="0 0 -25"') + P.sph(0.022, 0.12, 0.62, 0.08, '#146B39');
+    return toy('cane', P.g('body', '0 0 0', o));
   },
   // swings and sparkles
   ornament: (c = '#D7263D') => toy('ornament', P.g('swing', '0 0.75 0',
-    P.sph(0.3, 0, -0.43, 0, c, 'material="roughness:0.25"') + P.cyl(0.08, 0.08, 0, -0.11, 0, '#F5B700') + P.tor(0.05, 0.015, 0, -0.03, 0, '#F5B700', '0 0 0') +
+    P.sph(0.3, 0, -0.43, 0, c, 'material="roughness:0.25"') +
+    P.tor(0.3, 0.018, 0, -0.43, 0, '#FFFFFF') + P.tor(0.275, 0.012, 0, -0.31, 0, '#F5B700') + P.tor(0.275, 0.012, 0, -0.55, 0, '#F5B700') +
+    P.cyl(0.08, 0.08, 0, -0.11, 0, '#F5B700') + P.tor(0.08, 0.01, 0, -0.08, 0, '#C99400') + P.tor(0.05, 0.015, 0, -0.03, 0, '#F5B700', '0 0 0') +
+    P.ell(0.06, 0.04, 0.02, -0.12, -0.3, 0.23, '#FFFFFF', 'rotation="20 -25 30" material="opacity: 0.55; transparent: true"') +
     P.g('shine', '0.12 -0.3 0.24', P.star(0.08, 0, 0, 0, '#FFFFFF', 'class="glow"')).replace('class="shine"', 'class="shine" scale="0.01 0.01 0.01"'))),
 };
 
@@ -217,8 +326,8 @@ const ACTIONS = {
   teddy(t) {
     anim(t.querySelector('.body'), 'hug', 'property: scale; from: 1 1 1; to: 1.12 0.9 1.12; dur: 300; dir: alternate; loop: 4; easing: easeInOutSine');
     anim(t.querySelector('.body'), 'wiggle', 'property: rotation; from: 0 0 -10; to: 0 0 10; dur: 300; dir: alternate; loop: 6; easing: easeInOutSine');
-    anim(t.querySelector('.armL'), 'hug', 'property: rotation; from: 0 0 0; to: 0 -60 0; dur: 300; dir: alternate; loop: 4');
-    anim(t.querySelector('.armR'), 'hug', 'property: rotation; from: 0 0 0; to: 0 60 0; dur: 300; dir: alternate; loop: 4');
+    anim(t.querySelector('.armL'), 'hug', 'property: rotation; from: 0 0 -15; to: 0 -60 -15; dur: 300; dir: alternate; loop: 4');
+    anim(t.querySelector('.armR'), 'hug', 'property: rotation; from: 0 0 15; to: 0 60 15; dur: 300; dir: alternate; loop: 4');
     SFX.play('hug'); return 2000;
   },
   train(t) {
