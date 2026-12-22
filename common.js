@@ -320,7 +320,7 @@ function startAR(markupFn, after) {
     document.getElementById('start').remove();
     document.getElementById('stage').innerHTML = buildScene(markupFn());
     const scene = document.querySelector('a-scene');
-    scene.addEventListener('loaded', () => after && after(scene));
+    scene.addEventListener('loaded', () => { fitCamera(scene); after && after(scene); });
   }, { once: true });
 }
 
@@ -330,3 +330,37 @@ document.addEventListener('dblclick', e => e.preventDefault(), { passive: false 
 let lastTouchEnd = 0;
 document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouchEnd < 350) e.preventDefault(); lastTouchEnd = now; }, { passive: false });
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+
+// ---------- show the whole camera picture, never a zoomed-in crop ----------
+// AR.js fills the screen by cutting the camera picture (it looks zoomed on phones and upright tablets),
+// and our 3D layer covered the whole screen, so the toys could also drift off the card.
+// Here the picture is fitted inside the screen, and the 3D layer is given exactly the same rectangle.
+function fitCamera(scene) {
+  let last = '';
+  const patch = () => {
+    const sys = scene.systems && scene.systems.arjs, src = sys && sys._arSession && sys._arSession.arSource;
+    if (!src || !src.domElement) return setTimeout(patch, 200);
+    src.onResizeElement = function () {
+      const v = this.domElement, vw = v.videoWidth, vh = v.videoHeight;
+      if (!vw || !vh) return;
+      const W = window.innerWidth, H = window.innerHeight, s = Math.min(W / vw, H / vh);
+      const w = Math.round(vw * s), h = Math.round(vh * s), l = Math.round((W - w) / 2), t = Math.round((H - h) / 2);
+      Object.assign(v.style, { width: w + 'px', height: h + 'px', marginLeft: l + 'px', marginTop: t + 'px', left: '0px', top: '0px' });
+      const key = [w, h, l, t].join(',');
+      if (key !== last) {
+        last = key;
+        const st = document.getElementById('stage');
+        Object.assign(st.style, { left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px', right: 'auto', bottom: 'auto' });
+        if (scene.resize) scene.resize();
+      }
+    };
+    src.copyElementSizeTo = function (el) {
+      if (el === document.body) return;
+      const s = this.domElement.style;
+      el.style.width = s.width; el.style.height = s.height; el.style.marginLeft = s.marginLeft; el.style.marginTop = s.marginTop;
+    };
+    document.body.style.width = ''; document.body.style.height = ''; document.body.style.marginLeft = ''; document.body.style.marginTop = '';
+  };
+  patch();
+}

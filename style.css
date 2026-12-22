@@ -36,12 +36,10 @@ h1, .title { font-family: "Arial Black", Arial, sans-serif; letter-spacing: .12e
 
 /* no page zoom: a double tap or a pinch must never zoom the camera view */
 html, body { touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+html { background: #061433; }
 #stage, #stage *, body > video, body > canvas { touch-action: none; }
 
-/* the camera image fits the screen only when the iPad is sideways */
-#turn { display: none; position: fixed; inset: 0; z-index: 50; background: radial-gradient(circle at 50% 40%, #12407f, #061433); color: #fff;
-  flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-#turn img { height: 30vh; animation: tilt 2.4s ease-in-out infinite; }
-#turn p { font-family: "Arial Black", Arial, sans-serif; font-size: 32px; letter-spacing: .06em; margin: 24px 16px 0; }
-@keyframes tilt { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
-@media (orientation: portrait) { #turn { display: flex; } }
+/* small tip when the device is upright: sideways gives a bigger picture */
+#turn { display: none; position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 12; pointer-events: none;
+  background: #ffffffe6; color: #003471; font-weight: bold; font-size: 18px; padding: 8px 18px; border-radius: 999px; box-shadow: 0 4px 12px #0003; white-space: nowrap; }
+@media (orientation: portrait) { #turn { display: block; } }
