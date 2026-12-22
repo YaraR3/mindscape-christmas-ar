@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Find the Lost Christmas Magic</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <link rel="icon" href="img/bluro-head.png">
 <script src="lib/aframe.min.js"></script>
 <script src="lib/aframe-ar.js"></script>
-<script src="common.js?v=4"></script>
+<script src="common.js?v=5"></script>
 </head>
 <body>
 <div id="start">
@@ -91,7 +91,7 @@ startAR(() => {
       if (!found.has(s.id)) { found.add(s.id); save(); drawStars(); SFX.play('found'); }
       say.textContent = found.size === STATIONS.length ? 'All 6 pieces! Tap for the last clue' : `Star piece ${found.size} of ${STATIONS.length}!`;
     });
-    mk.querySelector('.clickable').addEventListener('click', () => {
+    onToyTap(mk, () => {
       if (document.getElementById('clue').classList.contains('show') || mk.dataset.wait) return;
       const line = act(mk.querySelector('.toy')); if (line) say.textContent = line;
       mk.dataset.wait = '1'; setTimeout(() => delete mk.dataset.wait, 1800);
@@ -111,7 +111,7 @@ startAR(() => {
     if (done) { act(document.querySelector('#treeFull .toy')); say.textContent = 'You did it! Christmas is back!'; if (!winShown && !winTimer) { SFX.play('win'); winTimer = setTimeout(() => { show('win'); winShown = true; }, 6000); } }
     else { const n = STATIONS.length - found.size; say.textContent = `Find ${n} more star piece${n === 1 ? '' : 's'} first!`; SFX.play('oops'); }
   });
-  tree.querySelector('.clickable').addEventListener('click', () => {
+  onToyTap(tree, () => {
     if (found.size === STATIONS.length) act(document.querySelector('#treeFull .toy'));
     else { SFX.play('oops'); const n = STATIONS.length - found.size; say.textContent = `The lights need ${n} more star piece${n === 1 ? '' : 's'}!`; }
   });

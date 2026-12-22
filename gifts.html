@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Bluro's Secret Code Gifts</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <link rel="icon" href="img/bluro-head.png">
 <script src="lib/aframe.min.js"></script>
 <script src="lib/aframe-ar.js"></script>
-<script src="common.js?v=4"></script>
+<script src="common.js?v=5"></script>
 </head>
 <body>
 <div id="start">
@@ -71,7 +71,7 @@ startAR(() => {
       say.textContent = it.surprise ? `Surprise! ${it.name}!` : it.empty ? it.name : `Hooray! ${it.name}!`;
       if (Date.now() - last > 2500) { SFX.play(it.empty ? 'oops' : it.surprise ? 'sparkle' : 'found'); last = Date.now(); }
     });
-    mk.querySelector('.clickable').addEventListener('click', () => { const line = act(mk.querySelector('.toy')); if (line) say.textContent = line; });
+    onToyTap(mk, () => { const line = act(mk.querySelector('.toy')); if (line) say.textContent = line; });
   }
 });
 </script>

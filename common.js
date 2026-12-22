@@ -30,6 +30,13 @@ const P = {
 };
 const toy = (kind, inner) => `<a-entity class="toy" data-kind="${kind}">${inner}</a-entity>`;
 
+// snowflakes for the snowman's tap (hidden until then)
+const SNOWFLAKES = Array.from({ length: 36 }, (_, i) => {
+  const a = i * 2.39996, r = 0.25 + (i % 6) * 0.13;
+  const x = (Math.cos(a) * r).toFixed(2), z = (Math.sin(a) * r).toFixed(2);
+  return `<a-sphere class="flake" data-x="${x}" data-z="${z}" radius="0.035" color="#FFFFFF" segments-width="8" segments-height="6" position="${x} 2 ${z}" material="emissive:#FFFFFF; emissiveIntensity:0.6"></a-sphere>`;
+}).join('');
+
 // ---------- models (each one has its own tap action, see ACTIONS) ----------
 const MODELS = {
   // the lid is hinged at the back edge and opens; a star jumps out
@@ -51,7 +58,8 @@ const MODELS = {
     P.tor(0.15, 0.04, 0, 0.94, 0, scarf) +
     P.g('hat', '0 1.22 0', P.cyl(0.2, 0.03, 0, 0, 0, '#222') + P.cyl(0.12, 0.2, 0, 0.11, 0, '#222')) +
     P.cyl(0.02, 0.45, -0.38, 0.85, 0, '#8B5A2B', '0 0 60') +
-    P.g('arm', '0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B'), '0 0 -60')),
+    P.g('arm', '0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B'), '0 0 -60') +
+    `<a-entity class="snow" visible="false">${SNOWFLAKES}</a-entity>`),
   // the lights are off until you tap: then they switch on and twinkle
   tree: (withStar = true) => {
     let o = P.cyl(0.08, 0.2, 0, 0.1, 0, '#8B5A2B') + P.cone(0.48, 0.05, 0.55, 0, 0.45, 0, '#1E8A4C') +
@@ -190,9 +198,15 @@ const ACTIONS = {
     SFX.play('twinkle'); return 4500;
   },
   snowman(t) {
-    anim(t.querySelector('.arm'), 'wave', 'property: rotation; from: 0 0 -60; to: 0 0 -15; dur: 280; dir: alternate; loop: 8; easing: easeInOutSine');
-    anim(t.querySelector('.hat'), 'hop', 'property: position; from: 0 1.22 0; to: 0 1.42 0; dur: 250; delay: 300; dir: alternate; loop: 4; easing: easeOutQuad');
-    SFX.play('hello'); return 2400;
+    anim(t.querySelector('.arm'), 'wave', 'property: rotation; from: 0 0 -75; to: 0 0 5; dur: 300; dir: alternate; loop: 10; easing: easeInOutSine');
+    anim(t.querySelector('.hat'), 'hop', 'property: position; from: 0 1.22 0; to: 0 1.45 0; dur: 250; dir: alternate; loop: 6; easing: easeOutQuad');
+    const snow = t.querySelector('.snow'); snow.setAttribute('visible', true);
+    all(t, '.flake').forEach((f, i) => {
+      const x = +f.dataset.x, z = +f.dataset.z, d = 1400 + (i % 5) * 220;
+      anim(f, 'fall', `property: position; from: ${x} 2.1 ${z}; to: ${(x * 1.4).toFixed(2)} 0 ${(z * 1.4).toFixed(2)}; dur: ${d}; delay: ${(i % 9) * 110}; easing: easeInQuad`);
+    });
+    setTimeout(() => snow.setAttribute('visible', false), 2800);
+    SFX.play('hello'); SFX.play('twinkle'); return 3000;
   },
   teddy(t) {
     anim(t.querySelector('.body'), 'hug', 'property: scale; from: 1 1 1; to: 1.12 0.9 1.12; dur: 300; dir: alternate; loop: 4; easing: easeInOutSine');
@@ -265,6 +279,7 @@ function act(toyEl) {
   if (!toyEl || toyEl.dataset.busy) return null;
   const kind = toyEl.dataset.kind, f = ACTIONS[kind]; if (!f) return null;
   toyEl.dataset.busy = '1';
+  anim(toyEl, 'tappop', 'property: scale; from: 1.25 1.25 1.25; to: 1 1 1; dur: 450; easing: easeOutBack');
   const ms = f(toyEl);
   setTimeout(() => { delete toyEl.dataset.busy; }, ms || 1500);
   return LINES[kind] || null;
@@ -289,10 +304,9 @@ AFRAME.registerComponent('soft-lit', {
 
 // ---------- scene builder ----------
 function markerHTML(id, inner, scale = 1) {
-  scale = +(scale * 0.62).toFixed(3); // toys stand about as tall as the card is wide, so the whole toy stays on screen
+  scale = +(scale * 0.85).toFixed(3); // a bit smaller than the original models, so the whole toy stays on screen
   return `<a-marker type="barcode" value="${id}" id="m${id}" smooth="true" smoothCount="5" smoothTolerance="0.01" smoothThreshold="5" emitevents="true">
     <a-entity class="model" soft-lit scale="${scale} ${scale} ${scale}" animation="property: rotation; to: 0 360 0; loop: true; dur: 9000; easing: linear">${inner}</a-entity>
-    <a-box class="clickable" width="1.4" height="1.6" depth="1.4" position="0 0.8 0" material="opacity: 0; transparent: true; depthWrite: false"></a-box>
   </a-marker>`;
 }
 
@@ -300,7 +314,7 @@ function buildScene(markers) {
   return `<a-scene embedded vr-mode-ui="enabled: false" loading-screen="enabled: false"
       arjs="sourceType: webcam; cameraParametersUrl: data/camera_para.dat; detectionMode: mono_and_matrix; matrixCodeType: 3x3; patternRatio: 0.5; debugUIEnabled: false;"
       renderer="antialias: true; alpha: true; precision: high"
-      cursor="rayOrigin: mouse; fuse: false" raycaster="objects: .clickable">
+      >
       <a-entity light="type: ambient; intensity: 0.55"></a-entity>
       <a-entity light="type: hemisphere; color: #FFFFFF; groundColor: #8FA3BF; intensity: 0.5"></a-entity>
       ${markers}
@@ -320,7 +334,7 @@ function startAR(markupFn, after) {
     document.getElementById('start').remove();
     document.getElementById('stage').innerHTML = buildScene(markupFn());
     const scene = document.querySelector('a-scene');
-    scene.addEventListener('loaded', () => { fitCamera(scene); after && after(scene); });
+    scene.addEventListener('loaded', () => { fitCamera(scene); listenTaps(scene); after && after(scene); });
   }, { once: true });
 }
 
@@ -363,4 +377,30 @@ function fitCamera(scene) {
     document.body.style.width = ''; document.body.style.height = ''; document.body.style.marginLeft = ''; document.body.style.marginTop = '';
   };
   patch();
+}
+
+
+// ---------- taps: anywhere on the camera picture; the visible toy nearest to the finger reacts ----------
+const TAPS = [];
+function onToyTap(marker, fn) { TAPS.push({ marker, fn }); }
+function listenTaps(scene) {
+  let lastTap = 0;
+  const V = new AFRAME.THREE.Vector3();
+  const handle = (x, y) => {
+    if (Date.now() - lastTap < 350) return; lastTap = Date.now();
+    const seen = TAPS.filter(t => t.marker.object3D.visible);
+    if (!seen.length) return;
+    const cam = scene.camera, r = scene.canvas.getBoundingClientRect();
+    let best = seen[0], bestD = Infinity;
+    seen.forEach(t => {
+      t.marker.object3D.getWorldPosition(V); V.project(cam);
+      const sx = r.left + (V.x + 1) / 2 * r.width, sy = r.top + (1 - V.y) / 2 * r.height, d = Math.hypot(sx - x, sy - y);
+      if (d < bestD) { bestD = d; best = t; }
+    });
+    best.fn();
+  };
+  document.addEventListener('pointerup', e => {
+    if (e.target.closest && e.target.closest('button, .overlay, .hud img.head, #start')) return;
+    handle(e.clientX, e.clientY);
+  });
 }
