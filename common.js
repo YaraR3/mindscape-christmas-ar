@@ -30,13 +30,6 @@ const P = {
 };
 const toy = (kind, inner) => `<a-entity class="toy" data-kind="${kind}">${inner}</a-entity>`;
 
-// snowflakes for the snowman's tap (hidden until then)
-const SNOWFLAKES = Array.from({ length: 36 }, (_, i) => {
-  const a = i * 2.39996, r = 0.25 + (i % 6) * 0.13;
-  const x = (Math.cos(a) * r).toFixed(2), z = (Math.sin(a) * r).toFixed(2);
-  return `<a-sphere class="flake" data-x="${x}" data-z="${z}" radius="0.035" color="#FFFFFF" segments-width="8" segments-height="6" position="${x} 2 ${z}" material="emissive:#FFFFFF; emissiveIntensity:0.6"></a-sphere>`;
-}).join('');
-
 // ---------- models (each one has its own tap action, see ACTIONS) ----------
 const MODELS = {
   // the lid is hinged at the back edge and opens; a star jumps out
@@ -58,8 +51,7 @@ const MODELS = {
     P.tor(0.15, 0.04, 0, 0.94, 0, scarf) +
     P.g('hat', '0 1.22 0', P.cyl(0.2, 0.03, 0, 0, 0, '#222') + P.cyl(0.12, 0.2, 0, 0.11, 0, '#222')) +
     P.cyl(0.02, 0.45, -0.38, 0.85, 0, '#8B5A2B', '0 0 60') +
-    P.g('arm', '0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B'), '0 0 -60') +
-    `<a-entity class="snow" visible="false">${SNOWFLAKES}</a-entity>`),
+    P.g('arm', '0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B'), '0 0 -60')),
   // the lights are off until you tap: then they switch on and twinkle
   tree: (withStar = true) => {
     let o = P.cyl(0.08, 0.2, 0, 0.1, 0, '#8B5A2B') + P.cone(0.48, 0.05, 0.55, 0, 0.45, 0, '#1E8A4C') +
@@ -200,13 +192,7 @@ const ACTIONS = {
   snowman(t) {
     anim(t.querySelector('.arm'), 'wave', 'property: rotation; from: 0 0 -75; to: 0 0 5; dur: 300; dir: alternate; loop: 10; easing: easeInOutSine');
     anim(t.querySelector('.hat'), 'hop', 'property: position; from: 0 1.22 0; to: 0 1.45 0; dur: 250; dir: alternate; loop: 6; easing: easeOutQuad');
-    const snow = t.querySelector('.snow'); snow.setAttribute('visible', true);
-    all(t, '.flake').forEach((f, i) => {
-      const x = +f.dataset.x, z = +f.dataset.z, d = 1400 + (i % 5) * 220;
-      anim(f, 'fall', `property: position; from: ${x} 2.1 ${z}; to: ${(x * 1.4).toFixed(2)} 0 ${(z * 1.4).toFixed(2)}; dur: ${d}; delay: ${(i % 9) * 110}; easing: easeInQuad`);
-    });
-    setTimeout(() => snow.setAttribute('visible', false), 2800);
-    SFX.play('hello'); SFX.play('twinkle'); return 3000;
+    SFX.play('hello'); return 3000;
   },
   teddy(t) {
     anim(t.querySelector('.body'), 'hug', 'property: scale; from: 1 1 1; to: 1.12 0.9 1.12; dur: 300; dir: alternate; loop: 4; easing: easeInOutSine');
@@ -274,12 +260,25 @@ const LINES = {
   train: 'Choo choo!', rocket: '3, 2, 1... blast off!', drum: 'Ba-dum, ba-dum!', ball: 'Boing, boing!', star: 'Shine bright!',
   bell: 'Ding, dong!', cane: 'Hop, hop, twirl!', ornament: 'Swing and sparkle!', empty: 'Colour your code first!',
 };
+// effects around each toy when it is tapped (see the fx-burst component below)
+const EFFECTS = {
+  gift: ['confetti', 'sparkles'], tree: ['snow', 'sparkles'], snowman: ['snow'], teddy: ['hearts'], train: ['sparkles'],
+  rocket: ['sparkles', 'smoke'], drum: ['notes'], ball: ['ripple', 'confetti'], star: ['bigsparkles'], bell: ['notes', 'sparkles'],
+  cane: ['candy'], ornament: ['sparkles', 'snow'], empty: [],
+};
+function fx(toyEl, type) {
+  const holder = toyEl.parentNode, e = document.createElement('a-entity');
+  e.setAttribute('fx-burst', 'type: ' + type);
+  holder.appendChild(e);
+}
+
 // Play the tap action of a toy. Ignores taps while it is still moving. Returns the line Bluro says, or null.
 function act(toyEl) {
   if (!toyEl || toyEl.dataset.busy) return null;
   const kind = toyEl.dataset.kind, f = ACTIONS[kind]; if (!f) return null;
   toyEl.dataset.busy = '1';
   anim(toyEl, 'tappop', 'property: scale; from: 1.25 1.25 1.25; to: 1 1 1; dur: 450; easing: easeOutBack');
+  (EFFECTS[kind] || []).forEach(t => fx(toyEl, t));
   const ms = f(toyEl);
   setTimeout(() => { delete toyEl.dataset.busy; }, ms || 1500);
   return LINES[kind] || null;
@@ -404,3 +403,57 @@ function listenTaps(scene) {
     handle(e.clientX, e.clientY);
   });
 }
+
+
+// ---------- tap effects: little particles around the toy (plain three.js, removed when done) ----------
+(function () {
+  const T = AFRAME.THREE, rnd = (a, b) => a + Math.random() * (b - a);
+  const starGeo = (r) => { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; i ? s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } return new T.ExtrudeGeometry(s, { depth: r * 0.3, bevelEnabled: false }).center(); };
+  const heartGeo = (r) => { const s = new T.Shape(); s.moveTo(0, -r); s.bezierCurveTo(r * 1.4, -r * 0.1, r * 0.9, r * 1.1, 0, r * 0.45); s.bezierCurveTo(-r * 0.9, r * 1.1, -r * 1.4, -r * 0.1, 0, -r); return new T.ExtrudeGeometry(s, { depth: r * 0.4, bevelEnabled: false }).center(); };
+  const noteMesh = (mat) => { const g = new T.Group(); const h = new T.Mesh(new T.SphereGeometry(0.045, 10, 8), mat); h.scale.set(1.25, 1, 1); const st = new T.Mesh(new T.CylinderGeometry(0.01, 0.01, 0.2, 6), mat); st.position.set(0.045, 0.1, 0); const fl = new T.Mesh(new T.BoxGeometry(0.06, 0.025, 0.01), mat); fl.position.set(0.07, 0.19, 0); fl.rotation.z = -0.5; g.add(h, st, fl); return g; };
+  const mat = (c) => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, transparent: true });
+  const PAL = ['#FF3B4E', '#FFD23F', '#28C4FF', '#3DDC84', '#FF8FB1', '#B388FF'];
+  // each type: how many, how long (s), and how to make one particle {mesh, p (start), v (speed), g (gravity), spin, delay, sway}
+  const TYPES = {
+    confetti: { n: 40, dur: 2.0, make: () => ({ mesh: new T.Mesh(new T.BoxGeometry(0.07, 0.07, 0.012), mat(PAL[Math.floor(Math.random() * 6)])), p: [rnd(-0.15, 0.15), 0.7, rnd(-0.15, 0.15)], v: [rnd(-1.1, 1.1), rnd(1.4, 2.4), rnd(-1.1, 1.1)], g: -3.2, spin: [rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)], delay: rnd(0, 0.15) }) },
+    candy: { n: 34, dur: 2.0, make: (i) => ({ mesh: new T.Mesh(new T.BoxGeometry(0.07, 0.07, 0.012), mat(i % 2 ? '#FFFFFF' : '#E8203A')), p: [0, 0.9, 0], v: [rnd(-1, 1), rnd(1.3, 2.2), rnd(-1, 1)], g: -3.2, spin: [rnd(-9, 9), rnd(-9, 9), 0], delay: rnd(0, 0.2) }) },
+    snow: { n: 45, dur: 2.8, make: () => { const a = rnd(0, 6.3), r = rnd(0.15, 1.0); return { mesh: new T.Mesh(new T.SphereGeometry(rnd(0.025, 0.045), 8, 6), mat('#FFFFFF')), p: [Math.cos(a) * r, rnd(1.8, 2.4), Math.sin(a) * r], v: [0, rnd(-1.0, -0.7), 0], g: 0, sway: rnd(0.05, 0.15), delay: rnd(0, 0.9) }; } },
+    sparkles: { n: 22, dur: 1.5, make: () => { const a = rnd(0, 6.3); return { mesh: new T.Mesh(starGeo(rnd(0.05, 0.08)), mat(Math.random() < 0.6 ? '#FFD23F' : '#FFFFFF')), p: [0, rnd(0.4, 0.9), 0], v: [Math.cos(a) * rnd(0.6, 1.1), rnd(0.2, 0.8), Math.sin(a) * rnd(0.6, 1.1)], g: -0.6, spin: [0, rnd(4, 9), rnd(-3, 3)], delay: rnd(0, 0.3) }; } },
+    bigsparkles: { n: 30, dur: 1.8, make: () => { const a = rnd(0, 6.3); return { mesh: new T.Mesh(starGeo(rnd(0.07, 0.11)), mat(Math.random() < 0.7 ? '#FFD23F' : '#FFFFFF')), p: [0, 0.55, 0], v: [Math.cos(a) * rnd(0.8, 1.4), rnd(-0.4, 0.9), Math.sin(a) * rnd(0.8, 1.4)], g: 0, spin: [0, rnd(4, 9), rnd(-3, 3)], delay: rnd(0, 0.4) }; } },
+    hearts: { n: 14, dur: 2.4, make: () => ({ mesh: new T.Mesh(heartGeo(rnd(0.06, 0.09)), mat(Math.random() < 0.6 ? '#FF3B6B' : '#FF8FB1')), p: [rnd(-0.4, 0.4), rnd(0.4, 0.8), rnd(-0.3, 0.3)], v: [0, rnd(0.28, 0.45), 0], g: 0, sway: rnd(0.08, 0.16), delay: rnd(0, 0.6) }) },
+    notes: { n: 12, dur: 2.4, make: () => ({ mesh: noteMesh(mat(['#1B2A5C', '#E8203A', '#0F8F5A', '#7B4FD6'][Math.floor(Math.random() * 4)])), p: [rnd(-0.45, 0.45), rnd(0.5, 0.8), rnd(-0.3, 0.3)], v: [0, rnd(0.3, 0.5), 0], g: 0, sway: rnd(0.08, 0.15), delay: rnd(0, 0.7) }) },
+    smoke: { n: 16, dur: 1.8, make: () => { const a = rnd(0, 6.3); return { mesh: new T.Mesh(new T.SphereGeometry(rnd(0.08, 0.13), 10, 8), mat('#E6E9EE')), p: [0, 0.05, 0], v: [Math.cos(a) * rnd(0.5, 0.9), rnd(0, 0.15), Math.sin(a) * rnd(0.5, 0.9)], g: 0, grow: 2.2, delay: rnd(0, 0.2) }; } },
+    ripple: { n: 3, dur: 1.9, make: (i) => ({ mesh: new T.Mesh(new T.TorusGeometry(0.35, 0.025, 8, 40), mat(['#28C4FF', '#FFFFFF', '#FFD23F'][i])), p: [0, 0.03, 0], v: [0, 0, 0], g: 0, rotX: Math.PI / 2, grow: 3.2, delay: i * 0.6 }) },
+  };
+  AFRAME.registerComponent('fx-burst', {
+    schema: { type: { default: 'sparkles' } },
+    init() {
+      const spec = TYPES[this.data.type] || TYPES.sparkles;
+      this.dur = spec.dur; this.age = 0; this.parts = [];
+      for (let i = 0; i < spec.n; i++) {
+        const q = spec.make(i); q.mesh.visible = false;
+        if (q.rotX) q.mesh.rotation.x = q.rotX;
+        this.el.object3D.add(q.mesh); this.parts.push(q);
+      }
+    },
+    tick(t, dtMs) {
+      const dt = Math.min(dtMs / 1000, 0.05); this.age += dt;
+      for (const q of this.parts) {
+        const tt = this.age - q.delay, life = this.dur - q.delay;
+        if (tt < 0) continue;
+        const m = q.mesh; m.visible = true;
+        const sway = q.sway ? Math.sin(tt * 5 + q.delay * 10) * q.sway : 0;
+        m.position.set(q.p[0] + q.v[0] * tt + sway, q.p[1] + q.v[1] * tt + 0.5 * q.g * tt * tt, q.p[2] + q.v[2] * tt);
+        if (q.spin) { m.rotation.x += q.spin[0] * dt; m.rotation.y += q.spin[1] * dt; m.rotation.z += q.spin[2] * dt; }
+        const k = tt / life, base = q.grow ? 0.3 + q.grow * k : 1;
+        const s = base * Math.min(1, tt / 0.15) * (k > 0.75 ? Math.max(0.01, (1 - k) / 0.25) : 1);
+        m.scale.set(s, s, s);
+        if (q.grow) m.material.opacity = Math.max(0, 1 - k);
+      }
+      if (this.age > this.dur + 0.1) {
+        this.parts.forEach(q => { q.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); });
+        this.el.parentNode && this.el.parentNode.removeChild(this.el);
+      }
+    },
+  });
+})();
