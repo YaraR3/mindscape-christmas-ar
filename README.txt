@@ -2,7 +2,7 @@ MINDSCAPE CHRISTMAS CAMP - AR PAGES (Day 1: Bluro's Invisible Christmas)
 
 What is inside
   index.html   menu page (open this first)
-  gifts.html   Secret Code Gifts: scan a code card, a 3D gift appears, tap it to jingle
+  gifts.html   Secret Code Gifts: scan a code card, a 3D gift appears, tap it and it does its own trick (the gift opens, the tree lights up...)
   hunt.html    Find the Lost Magic: treasure hunt with 6 stations and a tree finale
   print/       print pack PDF (demo cards, recipe sheet, colouring templates, hunt cards)
   clues/       put photos of your hiding places here (clue1.jpg ... clue6.jpg)

@@ -8,7 +8,7 @@
 <link rel="icon" href="img/bluro-head.png">
 <script src="lib/aframe.min.js"></script>
 <script src="lib/aframe-ar.js"></script>
-<script src="common.js"></script>
+<script src="common.js?v=2"></script>
 </head>
 <body>
 <div id="start">
@@ -19,7 +19,7 @@
   <button>Let's go!</button>
 </div>
 <div class="hud top"><img class="head" src="img/bluro-head.png" alt=""><div class="bubble" id="say">Show me a code card!</div></div>
-<div class="hud bottom"><div class="pill">Tap it to make it jingle!</div></div>
+<div class="hud bottom"><div class="pill">Tap it! What does it do?</div></div>
 <div id="stage"></div>
 
 <script>
@@ -70,7 +70,7 @@ startAR(() => {
       say.textContent = it.surprise ? `Surprise! ${it.name}!` : it.empty ? it.name : `Hooray! ${it.name}!`;
       if (Date.now() - last > 2500) { SFX.play(it.empty ? 'oops' : it.surprise ? 'sparkle' : 'found'); last = Date.now(); }
     });
-    mk.querySelector('.clickable').addEventListener('click', () => { pop(mk); SFX.play('jingle'); });
+    mk.querySelector('.clickable').addEventListener('click', () => { const line = act(mk.querySelector('.toy')); if (line) say.textContent = line; });
   }
 });
 </script>

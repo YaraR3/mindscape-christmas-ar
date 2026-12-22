@@ -8,7 +8,7 @@
 <link rel="icon" href="img/bluro-head.png">
 <script src="lib/aframe.min.js"></script>
 <script src="lib/aframe-ar.js"></script>
-<script src="common.js"></script>
+<script src="common.js?v=2"></script>
 </head>
 <body>
 <div id="start">
@@ -91,13 +91,15 @@ startAR(() => {
       say.textContent = found.size === STATIONS.length ? 'All 6 pieces! Tap for the last clue' : `Star piece ${found.size} of ${STATIONS.length}!`;
     });
     mk.querySelector('.clickable').addEventListener('click', () => {
-      pop(mk); SFX.play('sparkle');
+      if (document.getElementById('clue').classList.contains('show') || mk.dataset.wait) return;
+      const line = act(mk.querySelector('.toy')); if (line) say.textContent = line;
+      mk.dataset.wait = '1'; setTimeout(() => delete mk.dataset.wait, 1800);
       const all = found.size === STATIONS.length;
       const next = all ? { photo: 'clues/tree.jpg' } : STATIONS[(i + 1) % STATIONS.length];
       const img = document.getElementById('cluePhoto'), t = document.getElementById('clueTitle');
       img.onerror = () => { img.onerror = null; img.src = 'img/bluro-point.png'; t.textContent = all ? 'Go to the Christmas tree!' : 'Ask your teacher for the next clue!'; };
       img.src = next.photo; t.textContent = all ? 'Go to the Christmas tree!' : 'Go here next!';
-      show('clue');
+      setTimeout(() => show('clue'), 1700);
     });
   });
   const tree = document.getElementById('m' + TREE_ID);
@@ -105,10 +107,13 @@ startAR(() => {
     const done = found.size === STATIONS.length;
     document.getElementById('treeDim').setAttribute('visible', !done);
     document.getElementById('treeFull').setAttribute('visible', done);
-    if (done) { say.textContent = 'You did it! Christmas is back!'; if (!winShown && !winTimer) { SFX.play('win'); winTimer = setTimeout(() => { show('win'); winShown = true; }, 6000); } }
+    if (done) { act(document.querySelector('#treeFull .toy')); say.textContent = 'You did it! Christmas is back!'; if (!winShown && !winTimer) { SFX.play('win'); winTimer = setTimeout(() => { show('win'); winShown = true; }, 6000); } }
     else { const n = STATIONS.length - found.size; say.textContent = `Find ${n} more star piece${n === 1 ? '' : 's'} first!`; SFX.play('oops'); }
   });
-  tree.querySelector('.clickable').addEventListener('click', () => { pop(tree); SFX.play('jingle'); });
+  tree.querySelector('.clickable').addEventListener('click', () => {
+    if (found.size === STATIONS.length) act(document.querySelector('#treeFull .toy'));
+    else { SFX.play('oops'); const n = STATIONS.length - found.size; say.textContent = `The lights need ${n} more star piece${n === 1 ? '' : 's'}!`; }
+  });
 });
 
 let winShown = false, winTimer = null;
