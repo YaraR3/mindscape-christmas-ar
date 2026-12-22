@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Find the Lost Christmas Magic</title>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <link rel="icon" href="img/bluro-head.png">
 <script src="lib/aframe.min.js"></script>
 <script src="lib/aframe-ar.js"></script>
-<script src="common.js?v=11"></script>
+<script src="common.js?v=12"></script>
 </head>
 <body>
 <div id="start">
@@ -63,25 +63,29 @@ drawStars();
 function show(id) { document.getElementById(id).classList.add('show'); }
 function hide(id) { document.getElementById(id).classList.remove('show'); }
 
-function snow() {
-  let o = '';
-  for (let i = 0; i < 40; i++) {
-    const x = (Math.random() * 3 - 1.5).toFixed(2), z = (Math.random() * 3 - 1.5).toFixed(2), d = 2500 + Math.random() * 3000, delay = Math.floor(Math.random() * 3000);
-    o += `<a-sphere radius="0.03" color="#fff" position="${x} 2.5 ${z}" animation="property: position; from: ${x} 2.5 ${z}; to: ${x} 0 ${z}; dur: ${d}; delay: ${delay}; loop: true; easing: linear"></a-sphere>`;
-  }
-  return o;
-}
+// falling snow around the finished tree (only moves while the tree is in view)
+AFRAME.registerComponent('snowfall', {
+  init() {
+    const T = AFRAME.THREE, { G, mat } = window.FX_SHARED;
+    this.f = [...Array(40)].map(() => { const m = new T.Mesh(G.ball, mat('#FFFFFF')); m.scale.setScalar(0.03); m.position.set(Math.random() * 3 - 1.5, Math.random() * 2.5, Math.random() * 3 - 1.5); m.userData.v = 0.5 + Math.random() * 0.5; this.el.object3D.add(m); return m; });
+  },
+  tick(t, dt) {
+    let o = this.el.object3D; while (o) { if (!o.visible) return; o = o.parent; }
+    const s = Math.min(dt, 50) / 1000;
+    this.f.forEach(m => { m.position.y -= m.userData.v * s; if (m.position.y < 0) m.position.y = 2.5; });
+  },
+});
 function finale() {
   const ring = ['#D7263D', '#009FD6', '#1E8A4C', '#F5B700', '#7B4FD6', '#F7A8B8'].map((c, i) => {
     const a = i / 6 * Math.PI * 2; return `<a-entity position="${(Math.cos(a) * 0.8).toFixed(2)} 0 ${(Math.sin(a) * 0.8).toFixed(2)}" scale="0.35 0.35 0.35">${MODELS.gift(c)}</a-entity>`;
   }).join('');
-  return `<a-entity id="treeDim">${MODELS.tree(false)}</a-entity><a-entity id="treeFull" visible="false">${MODELS.tree(true)}${ring}${snow()}</a-entity>`;
+  return `<a-entity id="treeDim">${MODELS.tree(false)}</a-entity><a-entity id="treeFull" visible="false">${MODELS.tree(true)}${ring}<a-entity snowfall></a-entity></a-entity>`;
 }
 
 startAR(() => {
   let m = STATIONS.map(s => markerHTML(s.id, s.model())).join('');
   // the tree does not spin
-  m += markerHTML(TREE_ID, finale(), 1.2).replace('animation="property: rotation; to: 0 360 0; loop: true; dur: 9000; easing: linear"', '');
+  m += markerHTML(TREE_ID, finale(), 1.2, '0 0 0', false);
   return m;
 }, () => {
   const say = document.getElementById('say');

@@ -345,18 +345,25 @@ AFRAME.registerComponent('soft-lit', {
 });
 
 // ---------- scene builder ----------
-const SPIN = 'property: rotation; to: 0 360 0; loop: true; dur: 9000; easing: linear';
+// slow turn of a toy, only while its card is in view (no work at all for the cards nobody is looking at)
+AFRAME.registerComponent('spin', {
+  schema: { dur: { default: 9000 } },
+  tick(t, dt) {
+    const mk = this.el.parentNode; if (mk && mk.object3D && !mk.object3D.visible) return;
+    this.el.object3D.rotation.y += Math.min(dt, 50) / this.data.dur * Math.PI * 2;
+  },
+});
 function markerHTML(id, inner, scale = 1, pos = '0 0 0', spin = true) {
   scale = +(scale * 0.85).toFixed(3); // a bit smaller than the original models, so the whole toy stays on screen
   return `<a-marker type="barcode" value="${id}" id="m${id}" smooth="true" smoothCount="5" smoothTolerance="0.01" smoothThreshold="5" emitevents="true">
-    <a-entity class="model" soft-lit position="${pos}" scale="${scale} ${scale} ${scale}" ${spin ? `animation="${SPIN}"` : ''}>${inner}</a-entity>
+    <a-entity class="model" soft-lit position="${pos}" scale="${scale} ${scale} ${scale}" ${spin ? 'spin' : ''}>${inner}</a-entity>
   </a-marker>`;
 }
 
 function buildScene(markers) {
   return `<a-scene embedded vr-mode-ui="enabled: false" loading-screen="enabled: false"
       arjs="sourceType: webcam; cameraParametersUrl: data/camera_para.dat; detectionMode: mono_and_matrix; matrixCodeType: 3x3; patternRatio: 0.5; debugUIEnabled: false;"
-      renderer="antialias: true; alpha: true; precision: high"
+      renderer="antialias: true; alpha: true; precision: high; maxCanvasWidth: 1440; maxCanvasHeight: 1080"
       >
       <a-entity light="type: ambient; intensity: 0.55"></a-entity>
       <a-entity light="type: hemisphere; color: #FFFFFF; groundColor: #8FA3BF; intensity: 0.5"></a-entity>
@@ -450,25 +457,36 @@ function listenTaps(scene) {
 
 
 // ---------- tap effects: little particles around the toy (plain three.js, removed when done) ----------
+// Shapes and colours are made once and shared by every particle, so a burst costs almost nothing to create.
 (function () {
   const T = AFRAME.THREE, rnd = (a, b) => a + Math.random() * (b - a);
-  const starGeo = (r) => { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; i ? s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } return new T.ExtrudeGeometry(s, { depth: r * 0.3, bevelEnabled: false }).center(); };
-  const heartGeo = (r) => { const s = new T.Shape(); s.moveTo(0, -r); s.bezierCurveTo(r * 1.4, -r * 0.1, r * 0.9, r * 1.1, 0, r * 0.45); s.bezierCurveTo(-r * 0.9, r * 1.1, -r * 1.4, -r * 0.1, 0, -r); return new T.ExtrudeGeometry(s, { depth: r * 0.4, bevelEnabled: false }).center(); };
-  const noteMesh = (mat) => { const g = new T.Group(); const h = new T.Mesh(new T.SphereGeometry(0.045, 10, 8), mat); h.scale.set(1.25, 1, 1); const st = new T.Mesh(new T.CylinderGeometry(0.01, 0.01, 0.2, 6), mat); st.position.set(0.045, 0.1, 0); const fl = new T.Mesh(new T.BoxGeometry(0.06, 0.025, 0.01), mat); fl.position.set(0.07, 0.19, 0); fl.rotation.z = -0.5; g.add(h, st, fl); return g; };
-  const mat = (c) => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, transparent: true });
+  const shape = (pts) => { const s = new T.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); return s; };
+  const G = {
+    star: new T.ExtrudeGeometry(shape([...Array(10)].map((_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.45 : 1; return [Math.cos(a) * r, Math.sin(a) * r]; })), { depth: 0.3, bevelEnabled: false }).center(),
+    heart: (() => { const s = new T.Shape(); s.moveTo(0, -1); s.bezierCurveTo(1.4, -0.1, 0.9, 1.1, 0, 0.45); s.bezierCurveTo(-0.9, 1.1, -1.4, -0.1, 0, -1); return new T.ExtrudeGeometry(s, { depth: 0.4, bevelEnabled: false }).center(); })(),
+    box: new T.BoxGeometry(0.07, 0.07, 0.012), ball: new T.SphereGeometry(1, 8, 6), puff: new T.SphereGeometry(1, 10, 8),
+    ring: new T.TorusGeometry(0.35, 0.025, 8, 40),
+    noteHead: new T.SphereGeometry(0.045, 10, 8), noteStem: new T.CylinderGeometry(0.01, 0.01, 0.2, 6), noteFlag: new T.BoxGeometry(0.06, 0.025, 0.01),
+  };
+  const MATS = {};
+  const mat = (c) => MATS[c] || (MATS[c] = new T.MeshBasicMaterial({ color: c, side: T.DoubleSide }));
+  const fadeMat = (c) => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, transparent: true });   // own material: it fades out
+  const mesh = (g, m, s = 1) => { const o = new T.Mesh(g, m); o.userData.base = s; return o; };
+  const note = (m) => { const g = new T.Group(); const h = new T.Mesh(G.noteHead, m); h.scale.set(1.25, 1, 1); const st = new T.Mesh(G.noteStem, m); st.position.set(0.045, 0.1, 0); const fl = new T.Mesh(G.noteFlag, m); fl.position.set(0.07, 0.19, 0); fl.rotation.z = -0.5; g.add(h, st, fl); g.userData.base = 1; return g; };
   const PAL = ['#FF3B4E', '#FFD23F', '#28C4FF', '#3DDC84', '#FF8FB1', '#B388FF'];
-  // each type: how many, how long (s), and how to make one particle {mesh, p (start), v (speed), g (gravity), spin, delay, sway}
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  // each type: how many, how long (s), and how to make one particle {mesh, p (start), v (speed), g (gravity), spin, delay, sway, grow}
   const TYPES = {
-    confetti: { n: 40, dur: 2.0, make: () => ({ mesh: new T.Mesh(new T.BoxGeometry(0.07, 0.07, 0.012), mat(PAL[Math.floor(Math.random() * 6)])), p: [rnd(-0.15, 0.15), 0.7, rnd(-0.15, 0.15)], v: [rnd(-1.1, 1.1), rnd(1.4, 2.4), rnd(-1.1, 1.1)], g: -3.2, spin: [rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)], delay: rnd(0, 0.15) }) },
-    candy: { n: 34, dur: 2.0, make: (i) => ({ mesh: new T.Mesh(new T.BoxGeometry(0.07, 0.07, 0.012), mat(i % 2 ? '#FFFFFF' : '#E8203A')), p: [0, 0.9, 0], v: [rnd(-1, 1), rnd(1.3, 2.2), rnd(-1, 1)], g: -3.2, spin: [rnd(-9, 9), rnd(-9, 9), 0], delay: rnd(0, 0.2) }) },
-    snow: { n: 45, dur: 2.8, make: () => { const a = rnd(0, 6.3), r = rnd(0.15, 1.0); return { mesh: new T.Mesh(new T.SphereGeometry(rnd(0.025, 0.045), 8, 6), mat('#FFFFFF')), p: [Math.cos(a) * r, rnd(1.8, 2.4), Math.sin(a) * r], v: [0, rnd(-1.0, -0.7), 0], g: 0, sway: rnd(0.05, 0.15), delay: rnd(0, 0.9) }; } },
-    sparkles: { n: 22, dur: 1.5, make: () => { const a = rnd(0, 6.3); return { mesh: new T.Mesh(starGeo(rnd(0.05, 0.08)), mat(Math.random() < 0.6 ? '#FFD23F' : '#FFFFFF')), p: [0, rnd(0.4, 0.9), 0], v: [Math.cos(a) * rnd(0.6, 1.1), rnd(0.2, 0.8), Math.sin(a) * rnd(0.6, 1.1)], g: -0.6, spin: [0, rnd(4, 9), rnd(-3, 3)], delay: rnd(0, 0.3) }; } },
-    bigsparkles: { n: 30, dur: 1.8, make: () => { const a = rnd(0, 6.3); return { mesh: new T.Mesh(starGeo(rnd(0.07, 0.11)), mat(Math.random() < 0.7 ? '#FFD23F' : '#FFFFFF')), p: [0, 0.55, 0], v: [Math.cos(a) * rnd(0.8, 1.4), rnd(-0.4, 0.9), Math.sin(a) * rnd(0.8, 1.4)], g: 0, spin: [0, rnd(4, 9), rnd(-3, 3)], delay: rnd(0, 0.4) }; } },
-    hearts: { n: 14, dur: 2.4, make: () => ({ mesh: new T.Mesh(heartGeo(rnd(0.06, 0.09)), mat(Math.random() < 0.6 ? '#FF3B6B' : '#FF8FB1')), p: [rnd(-0.4, 0.4), rnd(0.4, 0.8), rnd(-0.3, 0.3)], v: [0, rnd(0.28, 0.45), 0], g: 0, sway: rnd(0.08, 0.16), delay: rnd(0, 0.6) }) },
-    notes: { n: 12, dur: 2.4, make: () => ({ mesh: noteMesh(mat(['#1B2A5C', '#E8203A', '#0F8F5A', '#7B4FD6'][Math.floor(Math.random() * 4)])), p: [rnd(-0.45, 0.45), rnd(0.5, 0.8), rnd(-0.3, 0.3)], v: [0, rnd(0.3, 0.5), 0], g: 0, sway: rnd(0.08, 0.15), delay: rnd(0, 0.7) }) },
-    smoke: { n: 16, dur: 1.8, make: () => { const a = rnd(0, 6.3); return { mesh: new T.Mesh(new T.SphereGeometry(rnd(0.08, 0.13), 10, 8), mat('#E6E9EE')), p: [0, 0.05, 0], v: [Math.cos(a) * rnd(0.5, 0.9), rnd(0, 0.15), Math.sin(a) * rnd(0.5, 0.9)], g: 0, grow: 2.2, delay: rnd(0, 0.2) }; } },
-    partsparkle: { n: 16, dur: 1.1, make: () => { const a = rnd(0, 6.3), e = rnd(-0.8, 0.8); return { mesh: new T.Mesh(starGeo(rnd(0.04, 0.07)), mat(Math.random() < 0.6 ? '#FFD23F' : '#FFFFFF')), p: [0, 0, 0], v: [Math.cos(a) * rnd(0.4, 0.8), e, Math.sin(a) * rnd(0.4, 0.8)], g: 0, spin: [0, rnd(4, 9), 0], delay: rnd(0, 0.15) }; } },
-    ripple: { n: 3, dur: 1.9, make: (i) => ({ mesh: new T.Mesh(new T.TorusGeometry(0.35, 0.025, 8, 40), mat(['#28C4FF', '#FFFFFF', '#FFD23F'][i])), p: [0, 0.03, 0], v: [0, 0, 0], g: 0, rotX: Math.PI / 2, grow: 3.2, delay: i * 0.6 }) },
+    confetti: { n: 26, dur: 2.0, make: () => ({ mesh: mesh(G.box, mat(pick(PAL))), p: [rnd(-0.15, 0.15), 0.7, rnd(-0.15, 0.15)], v: [rnd(-1.1, 1.1), rnd(1.4, 2.4), rnd(-1.1, 1.1)], g: -3.2, spin: [rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)], delay: rnd(0, 0.15) }) },
+    candy: { n: 22, dur: 2.0, make: (i) => ({ mesh: mesh(G.box, mat(i % 2 ? '#FFFFFF' : '#E8203A')), p: [0, 0.9, 0], v: [rnd(-1, 1), rnd(1.3, 2.2), rnd(-1, 1)], g: -3.2, spin: [rnd(-9, 9), rnd(-9, 9), 0], delay: rnd(0, 0.2) }) },
+    snow: { n: 30, dur: 2.8, make: () => { const a = rnd(0, 6.3), r = rnd(0.15, 1.0); return { mesh: mesh(G.ball, mat('#FFFFFF'), rnd(0.025, 0.045)), p: [Math.cos(a) * r, rnd(1.8, 2.4), Math.sin(a) * r], v: [0, rnd(-1.0, -0.7), 0], g: 0, sway: rnd(0.05, 0.15), delay: rnd(0, 0.9) }; } },
+    sparkles: { n: 14, dur: 1.5, make: () => { const a = rnd(0, 6.3); return { mesh: mesh(G.star, mat(Math.random() < 0.6 ? '#FFD23F' : '#FFFFFF'), rnd(0.05, 0.08)), p: [0, rnd(0.4, 0.9), 0], v: [Math.cos(a) * rnd(0.6, 1.1), rnd(0.2, 0.8), Math.sin(a) * rnd(0.6, 1.1)], g: -0.6, spin: [0, rnd(4, 9), rnd(-3, 3)], delay: rnd(0, 0.3) }; } },
+    bigsparkles: { n: 20, dur: 1.8, make: () => { const a = rnd(0, 6.3); return { mesh: mesh(G.star, mat(Math.random() < 0.7 ? '#FFD23F' : '#FFFFFF'), rnd(0.07, 0.11)), p: [0, 0.55, 0], v: [Math.cos(a) * rnd(0.8, 1.4), rnd(-0.4, 0.9), Math.sin(a) * rnd(0.8, 1.4)], g: 0, spin: [0, rnd(4, 9), rnd(-3, 3)], delay: rnd(0, 0.4) }; } },
+    hearts: { n: 10, dur: 2.4, make: () => ({ mesh: mesh(G.heart, mat(Math.random() < 0.6 ? '#FF3B6B' : '#FF8FB1'), rnd(0.06, 0.09)), p: [rnd(-0.4, 0.4), rnd(0.4, 0.8), rnd(-0.3, 0.3)], v: [0, rnd(0.28, 0.45), 0], g: 0, sway: rnd(0.08, 0.16), delay: rnd(0, 0.6) }) },
+    notes: { n: 8, dur: 2.4, make: () => ({ mesh: note(mat(pick(['#1B2A5C', '#E8203A', '#0F8F5A', '#7B4FD6']))), p: [rnd(-0.45, 0.45), rnd(0.5, 0.8), rnd(-0.3, 0.3)], v: [0, rnd(0.3, 0.5), 0], g: 0, sway: rnd(0.08, 0.15), delay: rnd(0, 0.7) }) },
+    smoke: { n: 10, dur: 1.8, make: () => { const a = rnd(0, 6.3); return { mesh: mesh(G.puff, fadeMat('#E6E9EE'), rnd(0.08, 0.13)), own: true, p: [0, 0.05, 0], v: [Math.cos(a) * rnd(0.5, 0.9), rnd(0, 0.15), Math.sin(a) * rnd(0.5, 0.9)], g: 0, grow: 2.2, delay: rnd(0, 0.2) }; } },
+    partsparkle: { n: 10, dur: 1.1, make: () => { const a = rnd(0, 6.3), e = rnd(-0.8, 0.8); return { mesh: mesh(G.star, mat(Math.random() < 0.6 ? '#FFD23F' : '#FFFFFF'), rnd(0.04, 0.07)), p: [0, 0, 0], v: [Math.cos(a) * rnd(0.4, 0.8), e, Math.sin(a) * rnd(0.4, 0.8)], g: 0, spin: [0, rnd(4, 9), 0], delay: rnd(0, 0.15) }; } },
+    ripple: { n: 3, dur: 1.9, make: (i) => ({ mesh: mesh(G.ring, fadeMat(['#28C4FF', '#FFFFFF', '#FFD23F'][i])), own: true, p: [0, 0.03, 0], v: [0, 0, 0], g: 0, rotX: Math.PI / 2, grow: 3.2, delay: i * 0.6 }) },
   };
   AFRAME.registerComponent('fx-burst', {
     schema: { type: { default: 'sparkles' } },
@@ -491,14 +509,16 @@ function listenTaps(scene) {
         m.position.set(q.p[0] + q.v[0] * tt + sway, q.p[1] + q.v[1] * tt + 0.5 * q.g * tt * tt, q.p[2] + q.v[2] * tt);
         if (q.spin) { m.rotation.x += q.spin[0] * dt; m.rotation.y += q.spin[1] * dt; m.rotation.z += q.spin[2] * dt; }
         const k = tt / life, base = q.grow ? 0.3 + q.grow * k : 1;
-        const s = base * Math.min(1, tt / 0.15) * (k > 0.75 ? Math.max(0.01, (1 - k) / 0.25) : 1);
+        const s = m.userData.base * base * Math.min(1, tt / 0.15) * (k > 0.75 ? Math.max(0.01, (1 - k) / 0.25) : 1);
         m.scale.set(s, s, s);
-        if (q.grow) m.material.opacity = Math.max(0, 1 - k);
+        if (q.own) m.material.opacity = Math.max(0, 1 - k);
       }
-      if (this.age > this.dur + 0.1) {
-        this.parts.forEach(q => { q.mesh.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); });
-        this.el.parentNode && this.el.parentNode.removeChild(this.el);
-      }
+      if (this.age > this.dur + 0.1) this.el.parentNode && this.el.parentNode.removeChild(this.el);
+    },
+    remove() {
+      this.parts.forEach(q => { if (q.own) q.mesh.material.dispose(); this.el.object3D.remove(q.mesh); });   // shared shapes and colours stay
+      this.parts = [];
     },
   });
+  window.FX_SHARED = { G, mat };
 })();

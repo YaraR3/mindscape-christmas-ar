@@ -51,38 +51,56 @@ const applyH = (h, x, y) => { const w = h[6] * x + h[7] * y + h[8]; return [(h[0
 
 // find the 4 black corner brackets near where the marker says they should be.
 // pred = predicted OUTER corners of the brackets (TL, TR, BR, BL) in the picture; returns the found outer corners, or null
-function findFrame(lum, W, H, pred, expectArea, avoid) {
-  const inAvoid = (x, y) => { let s = 0; for (let i = 0; i < 4; i++) { const a = avoid[i], b = avoid[(i + 1) % 4]; const cr = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); if (cr !== 0) { if (s === 0) s = Math.sign(cr); else if (Math.sign(cr) !== s) return false; } } return true; };
+// Camera pixels: a crop of the camera picture (img.x0, img.y0, img.w, img.h) inside a W x H frame.
+const lumAt = (img, x, y) => {
+  x -= img.x0; y -= img.y0; if (x < 0 || y < 0 || x >= img.w || y >= img.h) return 255;
+  const i = (y * img.w + x) * 4, d = img.d; return (d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 2) / 10;
+};
+// dark pixels of a window, as a mask (1 = dark), so the searches below don't recompute colours
+function darkMask(img, x0, y0, x1, y1, avoid) {
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, m = new Uint8Array(bw * bh);
+  const inAvoid = avoid ? (x, y) => { let s = 0; for (let i = 0; i < 4; i++) { const a = avoid[i], b = avoid[(i + 1) % 4]; const cr = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); if (cr !== 0) { if (s === 0) s = Math.sign(cr); else if (Math.sign(cr) !== s) return false; } } return true; } : null;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (lumAt(img, x, y) <= 80 && !(inAvoid && inAvoid(x, y))) m[(y - y0) * bw + x - x0] = 1;
+  return { m, bw, bh };
+}
+// flood fill one dark blob of a mask from index i0; returns its size and the pixel furthest along (ux, uy)
+function blob(mask, lab, id, i0, x0, y0, ux, uy, stack) {
+  const { m, bw, bh } = mask; let n = 0, top = 0, bd = -1e9, bx = 0, by = 0;
+  stack[top++] = i0; lab[i0] = id;
+  while (top) {
+    const q = stack[--top], qx = q % bw, qy = (q / bw) | 0; n++;
+    const d = (qx + x0) * ux + (qy + y0) * uy; if (d > bd) { bd = d; bx = qx + x0; by = qy + y0; }
+    if (qx > 0 && m[q - 1] && !lab[q - 1]) { lab[q - 1] = id; stack[top++] = q - 1; }
+    if (qx < bw - 1 && m[q + 1] && !lab[q + 1]) { lab[q + 1] = id; stack[top++] = q + 1; }
+    if (qy > 0 && m[q - bw] && !lab[q - bw]) { lab[q - bw] = id; stack[top++] = q - bw; }
+    if (qy < bh - 1 && m[q + bw] && !lab[q + bw]) { lab[q + bw] = id; stack[top++] = q + bw; }
+  }
+  return { n, bx, by };
+}
+
+// find the 4 black corner brackets near where the marker says they should be.
+// pred = predicted OUTER corners of the brackets (TL, TR, BR, BL) in the picture; returns the found outer corners, or null
+function findFrame(img, pred, expectArea, avoid) {
   const cx = pred.reduce((a, p) => a + p[0], 0) / 4, cy = pred.reduce((a, p) => a + p[1], 0) / 4;
-  const side = Math.hypot(pred[1][0] - pred[0][0], pred[1][1] - pred[0][1]), R = Math.max(30, Math.round(side * 0.3));
+  const side = Math.hypot(pred[1][0] - pred[0][0], pred[1][1] - pred[0][1]), R = Math.max(24, Math.round(side * 0.3));
   const out = [];
   for (let k = 0; k < 4; k++) {
-    const [px, py] = pred[k], x0 = Math.max(0, Math.round(px - R)), y0 = Math.max(0, Math.round(py - R)), x1 = Math.min(W - 1, Math.round(px + R)), y1 = Math.min(H - 1, Math.round(py + R));
+    const [px, py] = pred[k], x0 = Math.max(img.x0, Math.round(px - R)), y0 = Math.max(img.y0, Math.round(py - R));
+    const x1 = Math.min(img.x0 + img.w - 1, Math.round(px + R)), y1 = Math.min(img.y0 + img.h - 1, Math.round(py + R));
     if (x1 - x0 < 10 || y1 - y0 < 10) return null;
-    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, lab = new Int32Array(bw * bh);
-    let best = null, nextId = 1;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const li = (y - y0) * bw + (x - x0);
-      if (lab[li] || lum[y * W + x] > 80 || inAvoid(x, y)) continue;
-      // flood fill one dark blob
-      const id = nextId++, stack = [li]; lab[li] = id; const pix = [];
-      while (stack.length) {
-        const q = stack.pop(), qx = q % bw, qy = (q / bw) | 0; pix.push(q);
-        for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = qx + ax, ny = qy + ay; if (nx < 0 || ny < 0 || nx >= bw || ny >= bh) continue;
-          const ni = ny * bw + nx; if (lab[ni] || lum[(ny + y0) * W + nx + x0] > 80 || inAvoid(nx + x0, ny + y0)) continue;
-          lab[ni] = id; stack.push(ni);
-        }
-      }
-      // the blob closest to the size of a bracket (not a tiny eye, not a big black colouring)
-      if (pix.length > expectArea * 0.25 && (!best || Math.abs(Math.log(pix.length / expectArea)) < Math.abs(Math.log(best.length / expectArea)))) best = pix;
-    }
-    if (!best || best.length < expectArea * 0.25) { window.__frameWhy = 'corner ' + k + ' blob ' + (best ? best.length : 0) + '/' + Math.round(expectArea); return null; }
-    // the outer corner = the blob pixel furthest out, away from the middle of the page
+    const mask = darkMask(img, x0, y0, x1, y1, avoid), lab = new Uint16Array(mask.m.length), stack = new Int32Array(mask.m.length);
     const dx = px - cx, dy = py - cy, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-    let bp = null, bd = -1e9;
-    for (const q of best) { const qx = q % bw + x0, qy = ((q / bw) | 0) + y0, d = qx * ux + qy * uy; if (d > bd) { bd = d; bp = [qx, qy]; } }
-    out.push([bp[0] + ux * 0.5, bp[1] + uy * 0.5]);
+    let best = null, id = 0;
+    for (let i = 0; i < mask.m.length; i++) {
+      if (!mask.m[i] || lab[i]) continue;
+      const b = blob(mask, lab, ++id, i, x0, y0, ux, uy, stack);
+      // the blob closest to the size of a bracket (not a tiny eye, not a big black colouring)
+      if (b.n > expectArea * 0.25 && (!best || Math.abs(Math.log(b.n / expectArea)) < Math.abs(Math.log(best.n / expectArea)))) best = b;
+      if (id > 60000) break;
+    }
+    if (!best) return null;
+    // the outer corner = the blob pixel furthest out, away from the middle of the page
+    out.push([best.bx + ux * 0.5, best.by + uy * 0.5]);
   }
   return out;
 }
@@ -135,26 +153,26 @@ AFRAME.registerComponent('sleep-z', {
 AFRAME.registerComponent('friend-fly', {
   schema: { a: { type: 'string' }, b: { type: 'string' } },
   init() {
-    const T = AFRAME.THREE;
+    const T = AFRAME.THREE, { G, mat } = window.FX_SHARED;
     this.A = document.getElementById(this.data.a); this.B = document.getElementById(this.data.b);
-    const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.45 : 1; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
-    this.geo = new T.ExtrudeGeometry(s, { depth: 0.35, bevelEnabled: false }).center();
-    this.star = new T.Mesh(this.geo, new T.MeshBasicMaterial({ color: '#FFD23F' }));
+    this.star = new T.Mesh(G.star, mat('#FFD23F'));
     this.el.object3D.add(this.star);
-    this.trail = []; this.t = 0; this.hitB = false; this.hitA = false; this.lastTrail = 0;
-    this.v = [new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3()];
+    // a small pool of trail stars, reused (no new objects while flying)
+    this.trail = [...Array(14)].map((_, i) => { const m = new T.Mesh(G.star, mat(i % 2 ? '#FFFFFF' : '#FFD23F')); m.visible = false; m.userData.life = 1; this.el.object3D.add(m); return m; });
+    this.next = 0; this.t = 0; this.hitB = false; this.hitA = false; this.lastTrail = 0;
+    this.v = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
   },
-  // world position above a toy, the marker's "up" direction and its size
+  // world position above each toy, and the marker's "up" direction and size
   ends() {
     const [pa, pb, up] = this.v;
-    const top = (mk, out) => { const toyEl = mk.querySelector('.toy'); toyEl.object3D.getWorldPosition(out); };
-    top(this.A, pa); top(this.B, pb);
+    this.A.querySelector('.toy').object3D.getWorldPosition(pa); this.B.querySelector('.toy').object3D.getWorldPosition(pb);
     const m = this.A.object3D.matrixWorld.elements;
-    up.set(m[4], m[5], m[6]); const size = up.length(); up.normalize();
+    up.set(m[4], m[5], m[6]); const size = up.length() || 1; up.normalize();
     pa.addScaledVector(up, 1.1 * size); pb.addScaledVector(up, 1.1 * size);
     return size;
   },
   tick(t, dtMs) {
+    if (this.finished) return;
     const dt = Math.min(dtMs, 50) / 1000; this.t += dt;
     const size = this.ends(), [pa, pb, up] = this.v, LEG = 1.3;
     let s;
@@ -163,28 +181,22 @@ AFRAME.registerComponent('friend-fly', {
     else { if (!this.hitA) { this.hitA = true; this.arrive(this.A); } s = 0; }
     const e = s * s * (3 - 2 * s), dist = pa.distanceTo(pb);
     this.star.position.lerpVectors(pa, pb, e).addScaledVector(up, dist * 0.45 * 4 * e * (1 - e));
-    const sc = 0.22 * size; this.star.scale.set(sc, sc, sc); this.star.rotation.y += dt * 8; this.star.rotation.z += dt * 3;
-    // sparkly trail
-    if (this.t - this.lastTrail > 0.05 && this.t < 2 * LEG) {
+    const sc = 0.22 * size; this.star.scale.setScalar(sc); this.star.rotation.y += dt * 8; this.star.rotation.z += dt * 3;
+    this.star.visible = this.t < 2 * LEG;
+    if (this.t - this.lastTrail > 0.07 && this.t < 2 * LEG) {
       this.lastTrail = this.t;
-      const m = new AFRAME.THREE.Mesh(this.geo, new AFRAME.THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? '#FFFFFF' : '#FFD23F', transparent: true }));
-      m.position.copy(this.star.position); m.userData.life = 0; m.scale.setScalar(sc * 0.45); this.el.object3D.add(m); this.trail.push(m);
+      const m = this.trail[this.next++ % this.trail.length]; m.position.copy(this.star.position); m.userData.life = 0; m.visible = true;
     }
-    this.trail = this.trail.filter(m => {
-      m.userData.life += dt; const k = m.userData.life / 0.6;
-      if (k >= 1) { this.el.object3D.remove(m); m.material.dispose(); return false; }
-      m.material.opacity = 1 - k; return true;
-    });
+    this.trail.forEach(m => { if (!m.visible) return; m.userData.life += dt; const k = m.userData.life / 0.6; if (k >= 1) { m.visible = false; return; } m.scale.setScalar(sc * 0.45 * (1 - k)); });
     if (this.t > 2 * LEG + 0.7) this.done();
   },
   arrive(mk) { act(mk.querySelector('.toy')); },
   done() {
     if (this.finished) return; this.finished = true;
-    this.trail.forEach(m => { this.el.object3D.remove(m); m.material.dispose(); });
-    this.star.material.dispose(); this.geo.dispose();
     CM.flying = false;
     this.el.parentNode && this.el.parentNode.removeChild(this.el);
   },
+  remove() { [this.star, ...this.trail].forEach(m => this.el.object3D.remove(m)); CM.flying = false; },   // shapes and colours are shared
 });
 
 // ---------- Colour Magic: wake up while colouring, magic paper buttons, friends ----------
@@ -229,9 +241,9 @@ function paint(reg, rgb) {
 // asleep: grey, still, Zzz
 function cmSleep(st) {
   st.awake = false; st.greeted = false;
-  Object.values(st.regions).forEach(r => { r.coloured = false; r.streak = 0; r.cur = SLEEP_GREY.slice(); paint(r, r.cur); });
+  Object.values(st.regions).forEach(r => { r.coloured = false; r.streak = 0; r.cur = SLEEP_GREY.slice(); r.shown = r.cur.slice(); paint(r, r.cur); });
   st.buttons.forEach(b => Object.assign(b, { disc: null, n: 0, hot: 0, cold: 0, pressed: false }));
-  st.model.removeAttribute('animation');
+  st.model.removeAttribute('spin');
   st.model.setAttribute('rotation', '0 0 0');
   if (!st.zzz) {
     st.zzz = document.createElement('a-entity'); st.zzz.setAttribute('sleep-z', '');
@@ -244,7 +256,7 @@ function cmWake(st) {
   if (st.awake) return;
   st.awake = true;
   if (st.zzz) { st.zzz.parentNode && st.zzz.parentNode.removeChild(st.zzz); st.zzz = null; }
-  st.model.setAttribute('animation', SPIN);
+  st.model.setAttribute('spin', '');
   delete st.toy.dataset.busy;
   act(st.toy); fx(st.toy, 'confetti'); fx(st.toy, 'bigsparkles');
   setTimeout(() => SFX.play('win'), 400);
@@ -301,49 +313,43 @@ function cmFriends(a, b) {
 function cmWakeAll() { Object.values(CM.pages).forEach(st => { if (st.mk.object3D.visible) cmWake(st); }); }
 
 // the 4 outer corners of the marker's black square, measured in this camera picture (AR.js smooths its pose, so it lags a little)
-function findMarkerCorners(lum, W, H, pred) {
+function findMarkerCorners(img, pred) {
   const cx = pred.reduce((a, p) => a + p[0], 0) / 4, cy = pred.reduce((a, p) => a + p[1], 0) / 4;
-  const side = Math.hypot(pred[1][0] - pred[0][0], pred[1][1] - pred[0][1]), R = Math.max(12, Math.round(side * 0.3));
+  const side = Math.hypot(pred[1][0] - pred[0][0], pred[1][1] - pred[0][1]), R = Math.max(10, Math.round(side * 0.25));
   const out = [];
   for (let k = 0; k < 4; k++) {
     const [px, py] = pred[k], dx = px - cx, dy = py - cy, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-    const x0 = Math.max(0, Math.round(px - R)), y0 = Math.max(0, Math.round(py - R)), x1 = Math.min(W - 1, Math.round(px + R)), y1 = Math.min(H - 1, Math.round(py + R));
+    const x0 = Math.max(img.x0, Math.round(px - R)), y0 = Math.max(img.y0, Math.round(py - R));
+    const x1 = Math.min(img.x0 + img.w - 1, Math.round(px + R)), y1 = Math.min(img.y0 + img.h - 1, Math.round(py + R));
     if (x1 - x0 < 6 || y1 - y0 < 6) return null;
+    const mask = darkMask(img, x0, y0, x1, y1, null);
     // start from a dark pixel a little inside the corner (on the thick black border)
-    let seed = null;
-    for (let s = 0.06; s <= 0.2 && !seed; s += 0.02) {
-      const sx = Math.round(px - dx * s), sy = Math.round(py - dy * s);
-      if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1 && lum[sy * W + sx] <= 80) seed = [sx, sy];
+    let seed = -1;
+    for (let s = 0.06; s <= 0.2 && seed < 0; s += 0.02) {
+      const sx = Math.round(px - dx * s) - x0, sy = Math.round(py - dy * s) - y0;
+      if (sx >= 0 && sy >= 0 && sx < mask.bw && sy < mask.bh && mask.m[sy * mask.bw + sx]) seed = sy * mask.bw + sx;
     }
-    if (!seed) return null;
-    const bw = x1 - x0 + 1, seen = new Uint8Array(bw * (y1 - y0 + 1)), stack = [[seed[0], seed[1]]];
-    seen[(seed[1] - y0) * bw + seed[0] - x0] = 1;
-    let best = null, bd = -1e9;
-    while (stack.length) {
-      const [x, y] = stack.pop(), d = x * ux + y * uy; if (d > bd) { bd = d; best = [x, y]; }
-      for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + ax, ny = y + ay; if (nx < x0 || ny < y0 || nx > x1 || ny > y1) continue;
-        const i = (ny - y0) * bw + nx - x0; if (seen[i] || lum[ny * W + nx] > 80) continue; seen[i] = 1; stack.push([nx, ny]);
-      }
-    }
-    if (!best || Math.hypot(best[0] - px, best[1] - py) > R * 0.8) return null;
-    out.push([best[0] + ux * 0.5, best[1] + uy * 0.5]);
+    if (seed < 0) return null;
+    const b = blob(mask, new Uint8Array(mask.m.length), 1, seed, x0, y0, ux, uy, new Int32Array(mask.m.length));
+    if (Math.hypot(b.bx - px, b.by - py) > R * 0.8) return null;
+    out.push([b.bx + ux * 0.5, b.by + uy * 0.5]);
   }
   return out;
 }
 
 function startColourMagic(scene, say) {
   CM.say = say;
-  const T = AFRAME.THREE, V = new T.Vector3();
-  const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
-  let W = 640, H = 480, lum = null;
+  const V = new AFRAME.THREE.Vector3();
+  // a small copy of the camera picture is enough, and much lighter for the iPad
+  const CW = 480, cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
+  let W = CW, H = 360;
   const toPx = (mk, x, z) => { V.set(x, 0, z); mk.object3D.localToWorld(V); V.project(scene.camera); return [(V.x + 1) / 2 * W, (1 - V.y) / 2 * H]; };
   const read = (img, px, py, r0) => {
-    const x0 = Math.round(px), y0 = Math.round(py); let s = [0, 0, 0], n = 0;
-    for (let y = y0 - r0; y <= y0 + r0; y++) for (let x = x0 - r0; x <= x0 + r0; x++) {
-      if (x < 0 || y < 0 || x >= W || y >= H) continue; const i = (y * W + x) * 4; s[0] += img[i]; s[1] += img[i + 1]; s[2] += img[i + 2]; n++;
-    }
-    return n ? s.map(a => a / n) : null;
+    const xa = Math.max(img.x0, Math.round(px) - r0), xb = Math.min(img.x0 + img.w - 1, Math.round(px) + r0);
+    const ya = Math.max(img.y0, Math.round(py) - r0), yb = Math.min(img.y0 + img.h - 1, Math.round(py) + r0);
+    let r = 0, g = 0, b = 0, n = 0; const d = img.d;
+    for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { const i = ((y - img.y0) * img.w + x - img.x0) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    return n ? [r / n, g / n, b / n] : null;
   };
   const norm = (raw, white) => raw.map((a, i) => Math.min(255, a / Math.max(40, white[i]) * 245));
   const toColour = (raw, white) => {
@@ -353,97 +359,108 @@ function startColourMagic(scene, say) {
     const avg = (c[0] + c[1] + c[2]) / 3;                            // a little more vivid, like felt pens
     return c.map(a => Math.max(0, Math.min(255, avg + (a - avg) * 1.35)));
   };
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const W245 = [245, 245, 245];
   const F = PAGE.frame, t2 = F.thick / 2;
   const frameMk = [[F.x0 - t2, F.y0 - t2], [F.x1 + t2, F.y0 - t2], [F.x1 + t2, F.y1 + t2], [F.x0 - t2, F.y1 + t2]].map(p => cmToMarker(...p));   // outer corners of the brackets
   const MK = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+  // the area around the code and the magic buttons (marker units): read every step
+  const NEAR = [[-0.62, -0.6], [0.62, -0.6], [0.62, 1.2], [-0.62, 1.2]];
   // sample points of each button: 8 points on the coloured ring, well away from the white icon and the disc edge
   const btnPts = PAGE.buttons.map(b => [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const a = k * Math.PI / 4 + Math.PI / 8; return cmToMarker(b.x + Math.cos(a) * 0.85, b.y + Math.sin(a) * 0.85); }));
   window.__colourDebug = {};
 
+  // the colours of the drawing (full camera picture; every 0.3 s while asleep, 0.6 s when awake)
+  const readPage = (st, img, Hb, white, now) => {
+    st.lastFull = now;
+    const pred = frameMk.map(([x, z]) => applyH(Hb, x, z));
+    const side = Math.hypot(pred[1][0] - pred[0][0], pred[1][1] - pred[0][1]), cmPx = side / (F.x1 - F.x0 + F.thick);
+    const thickPx = F.thick * cmPx, armPx = (F.arm * (F.x1 - F.x0) + F.thick / 2) * cmPx;
+    const mkC = st.mkPx.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]), avoid = st.mkPx.map(p => [mkC[0] + (p[0] - mkC[0]) * 1.12, mkC[1] + (p[1] - mkC[1]) * 1.12]);
+    const found = findFrame(img, pred, 2 * armPx * thickPx, avoid);
+    // one homography for the whole page, from everything measured in this picture: brackets + marker
+    const src = [...MK], dst = [...st.mkMeasured];
+    if (found) { src.push(...frameMk); dst.push(...found); }
+    const Hd = homographyLS(src, dst);
+    window.__colourDebug = { code: st.code, frame: !!found, marker: st.mkOK, found, pred, Hd, W, H };
+    const r0 = Math.max(1, Math.round(thickPx * 0.45));
+    for (const [r, pts] of Object.entries(st.page.sample)) {
+      const reg = st.regions[r]; if (!reg || !reg.meshes.length) continue;
+      const got = pts.map(([u, v]) => { const p = applyH(Hd, ...drawToMarker(u, v)); return read(img, p[0], p[1], r0); }).filter(Boolean).map(x => toColour(x, white));
+      if (!got.length) continue;
+      const col = got.filter(Boolean);
+      const target = col.length >= Math.max(1, got.length / 3) ? [0, 1, 2].map(i => col.reduce((a, c) => a + c[i], 0) / col.length) : null;
+      reg.streak = target ? reg.streak + 1 : 0;
+      if (!reg.coloured && reg.streak >= 3) { reg.coloured = true; cmPart(st, r); }
+      const show = reg.coloured ? (target || reg.cur) : (st.awake ? PAPER_WHITE : SLEEP_GREY);
+      reg.cur = reg.cur ? reg.cur.map((a, i) => a + (show[i] - a) * 0.5) : show.slice();
+      if (!reg.shown || dist(reg.cur, reg.shown) > 1) { reg.shown = reg.cur.slice(); paint(reg, reg.cur); }   // repaint only when it changes
+    }
+  };
+
+  // the magic buttons. Each disc only shows its colour and white. A finger (or its shadow) brings other colours:
+  // when much of a disc is "foreign", it is pressed. If all three look covered, the iPad is moving: ignore.
+  const readButtons = (st, img, Hb, white, cmPx, now) => {
+    const r0 = Math.max(1, Math.round(cmPx * 0.22));
+    const fr = st.buttons.map((b, i) => {
+      const cols = [];
+      for (const [x, z] of btnPts[i]) { const p = applyH(Hb, x, z), v = read(img, p[0], p[1], r0); if (!v) return null; cols.push(norm(v, white)); }
+      if (!b.disc) b.disc = BTN_INK[b.id].slice();
+      const ring = cols.filter(c2 => dist(c2, b.disc) < 110);
+      const foreign = cols.filter(c2 => dist(c2, b.disc) > 75 && dist(c2, W245) > 75).length / cols.length;
+      // learn the real printed colour of the disc
+      if (ring.length >= 6 && foreign < 0.1) { const m = [0, 1, 2].map(k => ring.reduce((a, c2) => a + c2[k], 0) / ring.length); b.disc = b.disc.map((x, k) => x * 0.8 + m[k] * 0.2); b.n++; }
+      return foreign;
+    });
+    const nHot = fr.filter(f => f !== null && f > 0.35).length;
+    const top = fr.reduce((bi, f, i) => (f !== null && (bi < 0 || f > fr[bi]) ? i : bi), -1);
+    st.buttons.forEach((b, i) => {
+      const f = fr[i]; if (f === null) return;
+      b.hot = nHot < 3 && i === top && f > 0.35 ? b.hot + 1 : 0;
+      if (!b.pressed && b.hot >= 2 && b.n >= 3) { b.pressed = true; b.since = now; cmButton(st, b.id); }
+      if (b.pressed) { b.cold = f < 0.13 ? b.cold + 1 : 0; if (b.cold >= 2) { b.pressed = false; b.cold = 0; } }
+    });
+    window.__btnDebug = fr.map(f => f === null ? -1 : Math.round(f * 100));
+  };
+
   const step = (now) => {
     const video = document.querySelector('video'); if (!video || !video.videoWidth) return;
-    const live = Object.keys(COLOUR_PAGES).map(code => [code, document.getElementById('m' + code)]).filter(([, mk]) => mk && mk.object3D.visible);
+    const live = Object.keys(COLOUR_PAGES).map(code => document.getElementById('m' + code)).filter(mk => mk && mk.object3D.visible).map(mk => cmState(mk.id.slice(1)));
     // toys out of view for a while fall asleep again (the next child gets a sleeping toy)
     Object.values(CM.pages).forEach(st => { if (st.awake || Object.values(st.regions).some(r => r.coloured)) if (!st.mk.object3D.visible && now - st.lastSeen > RESET_AFTER) cmSleep(st); });
     if (!live.length) return;
-    W = video.videoWidth; H = video.videoHeight; if (cv.width !== W) { cv.width = W; cv.height = H; lum = new Uint8Array(W * H); }
+    W = CW; H = Math.round(CW * video.videoHeight / video.videoWidth);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     ctx.drawImage(video, 0, 0, W, H);
-    const img = ctx.getImageData(0, 0, W, H).data;
-    for (let i = 0, j = 0; j < lum.length; i += 4, j++) lum[j] = (img[i] * 3 + img[i + 1] * 5 + img[i + 2] * 2) / 10;
     scene.camera.updateMatrixWorld();
-    const seen = [];
-    live.forEach(([code, mk]) => {
-      const st = cmState(code);
+    const due = st => now - (st.lastFull || 0) > (st.awake ? 600 : 300);
+    const fullImg = live.some(due) ? { d: ctx.getImageData(0, 0, W, H).data, x0: 0, y0: 0, w: W, h: H } : null;
+    live.forEach(st => {
       if (now - st.lastSeen > 1500) st.seenSince = now;
-      st.lastSeen = now; seen.push(st);
-      // marker corners in the picture -> where the page is
-      const mkPx = MK.map(([x, z]) => toPx(mk, x, z));
-      const Hm = homography(MK, mkPx);
-      const pred = frameMk.map(([x, z]) => applyH(Hm, x, z));
-      const side = Math.hypot(pred[1][0] - pred[0][0], pred[1][1] - pred[0][1]), cmPx = side / (F.x1 - F.x0 + F.thick);
-      const thickPx = F.thick * cmPx, armPx = (F.arm * (F.x1 - F.x0) + F.thick / 2) * cmPx;
-      const mkC = mkPx.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]), avoid = mkPx.map(p => [mkC[0] + (p[0] - mkC[0]) * 1.12, mkC[1] + (p[1] - mkC[1]) * 1.12]);
-      const found = findFrame(lum, W, H, pred, 2 * armPx * thickPx, avoid);
-      const mkFound = findMarkerCorners(lum, W, H, mkPx);
-      // one homography for the whole page, from everything measured in this picture: brackets + marker
-      const src = [], dst = [];
-      if (found) { src.push(...frameMk); dst.push(...found); }
-      src.push(...MK); dst.push(...(mkFound || mkPx));
-      const Hd = homographyLS(src, dst);
-      window.__colourDebug = { code, frame: !!found, marker: !!mkFound, found, pred, Hd, W, H };
-      const white = read(img, ...applyH(Hd, 1 / 6, 1 / 6), 3);       // the marker square that is always white
-      if (!white) return;
-      const r0 = Math.max(2, Math.round(thickPx * 0.45));
-
-      // 1. colours of the parts
-      for (const [r, pts] of Object.entries(st.page.sample)) {
-        const reg = st.regions[r]; if (!reg || !reg.meshes.length) continue;
-        const got = pts.map(([u, v]) => { const p = applyH(Hd, ...drawToMarker(u, v)); return read(img, p[0], p[1], r0); }).filter(Boolean).map(x => toColour(x, white));
-        if (!got.length) continue;
-        const col = got.filter(Boolean);
-        const target = col.length >= Math.max(1, got.length / 3) ? [0, 1, 2].map(i => col.reduce((a, c) => a + c[i], 0) / col.length) : null;
-        reg.streak = target ? reg.streak + 1 : 0;
-        if (!reg.coloured && reg.streak >= 3) { reg.coloured = true; reg.cur = target.slice(); cmPart(st, r); }
-        const show = reg.coloured ? (target || reg.cur) : (st.awake ? PAPER_WHITE : SLEEP_GREY);
-        reg.cur = reg.cur ? reg.cur.map((a, i) => a + (show[i] - a) * 0.4) : show.slice();
-        paint(reg, reg.cur);
+      st.lastSeen = now;
+      st.mkPx = MK.map(([x, z]) => toPx(st.mk, x, z));
+      let img = fullImg;
+      if (!img) {     // only the area around the code and the buttons
+        const Hp = homography(MK, st.mkPx), box = NEAR.map(([x, z]) => applyH(Hp, x, z));
+        const x0 = Math.max(0, Math.floor(Math.min(...box.map(p => p[0])))), x1 = Math.min(W - 1, Math.ceil(Math.max(...box.map(p => p[0]))));
+        const y0 = Math.max(0, Math.floor(Math.min(...box.map(p => p[1])))), y1 = Math.min(H - 1, Math.ceil(Math.max(...box.map(p => p[1]))));
+        if (x1 - x0 < 8 || y1 - y0 < 8) return;
+        img = { d: ctx.getImageData(x0, y0, x1 - x0 + 1, y1 - y0 + 1).data, x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
       }
-
-      // 2. magic buttons. Each disc only shows its colour and white. A finger (or its shadow) brings other colours:
-      //    when most of a disc is "foreign", it is pressed. Only one disc at a time counts (not a moving iPad).
-      const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      const W245 = [245, 245, 245];
-      const fr = st.buttons.map((b, i) => {
-        const vals = btnPts[i].map(([x, z]) => { const p = applyH(Hd, x, z); return read(img, p[0], p[1], r0); });
-        if (vals.some(v => !v)) return null;
-        const cols = vals.map(v => norm(v, white));
-        if (!b.disc) b.disc = BTN_INK[b.id].slice();
-        // learn the real printed colour of the disc from points that look like it
-        const ring = cols.filter(c2 => dist(c2, b.disc) < 110);
-        // a finger, a hand or their shadow: neither the disc colour nor white
-        const foreign = cols.filter(c2 => dist(c2, b.disc) > 75 && dist(c2, W245) > 75).length / cols.length;
-        if (ring.length >= 6 && foreign < 0.1) { const m = [0, 1, 2].map(k => ring.reduce((a, c2) => a + c2[k], 0) / ring.length); b.disc = b.disc.map((x, k) => x * 0.8 + m[k] * 0.2); b.n++; }
-        (window.__btnCols = window.__btnCols || {})[b.id] = { disc: b.disc.map(Math.round), cols: cols.map(x => x.map(Math.round).join(',')) };
-        return foreign;
-      });
-      // the finger's disc is the most covered one; if all three look covered, the iPad is moving: ignore
-      const nHot = fr.filter(f => f !== null && f > 0.35).length;
-      const top = fr.reduce((bi, f, i) => (f !== null && (bi < 0 || f > fr[bi]) ? i : bi), -1);
-      st.buttons.forEach((b, i) => {
-        const f = fr[i]; if (f === null) return;
-        b.hot = nHot < 3 && i === top && f > 0.35 ? b.hot + 1 : 0;
-        if (!b.pressed && b.hot >= 2 && b.n >= 3) { b.pressed = true; b.since = now; cmButton(st, b.id); }
-        if (b.pressed) { b.cold = f < 0.13 ? b.cold + 1 : 0; if (b.cold >= 2) { b.pressed = false; b.cold = 0; } }
-      });
-      window.__btnDebug = fr.map(f => f === null ? -1 : Math.round(f * 100));
-      (window.__btnLog = window.__btnLog || []).push(Math.round(now / 100) / 10 + ':' + window.__btnDebug.join('/')); if (window.__btnLog.length > 400) window.__btnLog.shift();
+      const measured = findMarkerCorners(img, st.mkPx);
+      st.mkOK = !!measured; st.mkMeasured = measured || st.mkPx;
+      const Hb = homography(MK, st.mkMeasured);
+      const white = read(img, ...applyH(Hb, 1 / 6, 1 / 6), 2);       // the marker square that is always white
+      if (!white) return;
+      const cmPx = Math.hypot(st.mkMeasured[1][0] - st.mkMeasured[0][0], st.mkMeasured[1][1] - st.mkMeasured[0][1]) / PAGE.msize;
+      readButtons(st, img, Hb, white, cmPx, now);
+      if (fullImg && due(st)) readPage(st, fullImg, Hb, white, now);
     });
-
-    // 3. friends: two different pages in view together
-    const ready = seen.filter(st => st.awake && now - st.seenSince > 1200);
+    // friends: two different pages in view together, both awake
+    const ready = live.filter(st => st.awake && now - st.seenSince > 1200);
     if (ready.length >= 2 && !CM.flying && now > CM.friendsNext) cmFriends(ready[0], ready[1]);
   };
   let last = 0;
-  const loop = (t) => { requestAnimationFrame(loop); if (t - last < 140) return; last = t; try { step(t); } catch (e) { console.error('colour magic', e); } };
+  const loop = (t) => { requestAnimationFrame(loop); if (t - last < 100) return; last = t; try { const t0 = performance.now(); step(t); const d = performance.now() - t0; (window.__cmTimes = window.__cmTimes || []).push(d); if (window.__cmTimes.length > 300) window.__cmTimes.shift(); } catch (e) { console.error('colour magic', e); } };
   requestAnimationFrame(loop);
 }
