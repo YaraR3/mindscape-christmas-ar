@@ -449,9 +449,85 @@ AFRAME.registerComponent('soft-lit', {
       if (m.emissive && m.color) { m.emissive.copy(m.color).multiplyScalar(0.28); m.emissiveIntensity = 1; }
       m.needsUpdate = true;
     });
-    this.el.hasLoaded ? setTimeout(run) : this.el.addEventListener('loaded', () => setTimeout(run));
+    const go = () => { run(); mergeStatic(this.el); };
+    this.el.hasLoaded ? setTimeout(go) : this.el.addEventListener('loaded', () => setTimeout(go));
   }
 });
+
+// ---------- speed: merge the still parts of a toy ----------
+// A detailed toy is made of up to 200 small shapes. Drawing each one separately is slow on an iPad,
+// and a slow frame rate makes the camera lose the code. Here every part that never moves on its own
+// is joined into one mesh per colour, inside the moving part it belongs to (body, lid, swing...).
+// Parts with a class (they move, glow or get their own colour) are left alone.
+function mergeStatic(rootEl) {
+  const T = AFRAME.THREE, buckets = new Map();
+  rootEl.object3D.updateMatrixWorld(true);
+  rootEl.object3D.traverse(o => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || !o.material || Array.isArray(o.material)) return;
+    const ent = o.el || (o.parent && o.parent.el);
+    if (!ent || !ent.classList || ent.classList.length || ent === rootEl) return;
+    let g = ent.parentNode;
+    while (g && g !== rootEl && !(g.classList && g.classList.length)) g = g.parentNode;
+    if (!g || !g.object3D) return;
+    const m = o.material;
+    const key = [m.type, m.color && m.color.getHex(), m.emissive && m.emissive.getHex(), m.emissiveIntensity, m.opacity, m.transparent, m.side].join('|');
+    if (!buckets.has(g)) buckets.set(g, new Map());
+    const b = buckets.get(g); if (!b.has(key)) b.set(key, []); b.get(key).push(o);
+  });
+  let before = 0, after = 0;
+  buckets.forEach((byMat, g) => {
+    const inv = new T.Matrix4().copy(g.object3D.matrixWorld).invert();
+    byMat.forEach(list => {
+      before += list.length;
+      if (list.length < 2) { after += 1; return; }
+      const geos = list.map(o => {
+        const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
+        const rel = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+        const pos = src.attributes.position.clone(); pos.applyMatrix4(rel);
+        let nor = null;
+        if (src.attributes.normal) { nor = src.attributes.normal.clone(); nor.applyNormalMatrix(new T.Matrix3().getNormalMatrix(rel)); }
+        return { pos, nor };
+      });
+      const n = geos.reduce((s, x) => s + x.pos.count, 0);
+      const P = new Float32Array(n * 3), N = new Float32Array(n * 3);
+      let k = 0;
+      geos.forEach(({ pos, nor }) => {
+        for (let i = 0; i < pos.count; i++, k++) {
+          P[k * 3] = pos.getX(i); P[k * 3 + 1] = pos.getY(i); P[k * 3 + 2] = pos.getZ(i);
+          if (nor) { N[k * 3] = nor.getX(i); N[k * 3 + 1] = nor.getY(i); N[k * 3 + 2] = nor.getZ(i); }
+        }
+      });
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(N, 3));
+      geo.computeBoundingSphere();
+      const merged = new T.Mesh(geo, list[0].material);
+      merged.userData.merged = list.length;
+      g.object3D.add(merged);
+      list.forEach(o => { o.parent.remove(o); o.visible = false; });
+      after += 1;
+    });
+  });
+  rootEl.dataset.parts = before + '>' + after;
+}
+
+// ---------- steadier tracking: keep a toy on screen for a moment when the camera misses its code ----------
+// The camera often misses a code for a few frames (a hand, a shadow, a crayon mark). Without this the toy
+// blinks off and on, which looks like a glitch. mk.__live tells the code whether the card is really seen now.
+const HOLD_MS = 450;
+function holdMarkers(scene) {
+  const marks = [...document.querySelectorAll('a-marker')];
+  scene.object3D.onBeforeRender = () => {
+    const now = performance.now();
+    marks.forEach(mk => {
+      const a = mk.components['arjs-anchor'] && mk.components['arjs-anchor']._arAnchor;
+      const live = a ? a.object3d.visible : mk.object3D.visible;
+      mk.__live = live;
+      if (live) mk.__seenAt = now;
+      else if (mk.__seenAt && now - mk.__seenAt < HOLD_MS) mk.object3D.visible = true;
+    });
+  };
+}
+const isLive = (mk) => mk.__live !== undefined ? mk.__live : mk.object3D.visible;
 
 // ---------- scene builder ----------
 // slow turn of a toy, only while its card is in view (no work at all for the cards nobody is looking at)
@@ -462,9 +538,9 @@ AFRAME.registerComponent('spin', {
     this.el.object3D.rotation.y += Math.min(dt, 50) / this.data.dur * Math.PI * 2;
   },
 });
-function markerHTML(id, inner, scale = 1, pos = '0 0 0', spin = true) {
+function markerHTML(id, inner, scale = 1, pos = '0 0 0', spin = true, smooth = 5) {
   scale = +(scale * 0.85).toFixed(3); // a bit smaller than the original models, so the whole toy stays on screen
-  return `<a-marker type="barcode" value="${id}" id="m${id}" smooth="true" smoothCount="5" smoothTolerance="0.01" smoothThreshold="5" emitevents="true">
+  return `<a-marker type="barcode" value="${id}" id="m${id}" smooth="true" smoothCount="${smooth}" smoothTolerance="0.01" smoothThreshold="5" emitevents="true">
     <a-entity class="model" soft-lit position="${pos}" scale="${scale} ${scale} ${scale}" ${spin ? 'spin' : ''}>${inner}</a-entity>
   </a-marker>`;
 }
@@ -493,7 +569,7 @@ function startAR(markupFn, after) {
     document.getElementById('start').remove();
     document.getElementById('stage').innerHTML = buildScene(markupFn());
     const scene = document.querySelector('a-scene');
-    scene.addEventListener('loaded', () => { fitCamera(scene); listenTaps(scene); after && after(scene); });
+    scene.addEventListener('loaded', () => { fitCamera(scene); holdMarkers(scene); listenTaps(scene); after && after(scene); });
   }, { once: true });
 }
 

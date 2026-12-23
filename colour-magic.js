@@ -350,7 +350,7 @@ function startColourMagic(scene, say) {
 
   const step = (now) => {
     const video = document.querySelector('video'); if (!video || !video.videoWidth) return;
-    const live = Object.keys(COLOUR_PAGES).map(code => document.getElementById('m' + code)).filter(mk => mk && mk.object3D.visible).map(mk => cmState(mk.id.slice(1)));
+    const live = Object.keys(COLOUR_PAGES).map(code => document.getElementById('m' + code)).filter(mk => mk && isLive(mk)).map(mk => cmState(mk.id.slice(1)));
     if (!live.length) return;
     W = CW; H = Math.round(CW * video.videoHeight / video.videoWidth);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
