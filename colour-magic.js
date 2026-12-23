@@ -210,6 +210,7 @@ function paint(reg, rgb) {
 // read the colours again for a moment (a page came into view, or the colours button)
 function cmLook(st, now, quiet) {
   st.lookUntil = now + LOOK_FOR; st.locked = false;
+  st.buttons.forEach(b => { b.base = null; b.hot = 0; b.pressed = false; });
   if (!quiet) CM.say('Let me look at your colours...');
   CM.log('look ' + st.code);
 }
@@ -294,7 +295,14 @@ function startColourMagic(scene, say) {
   // the area around the code and the magic buttons (marker units): read every step
   const NEAR = [[-0.62, -0.6], [0.62, -0.6], [0.62, 1.2], [-0.62, 1.2]];
   // sample points of each button: 8 points on the coloured ring, well away from the white icon and the disc edge
-  const btnPts = PAGE.buttons.map(b => [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const a = k * Math.PI / 4 + Math.PI / 8; return cmToMarker(b.x + Math.cos(a) * 0.85, b.y + Math.sin(a) * 0.85); }));
+  // 15 spots on each printed button (disc radius 1.3 cm): the middle, a small ring and a big ring. A small finger
+  // pressing the middle covers most of them.
+  const btnPts = PAGE.buttons.map(b => {
+    const pts = [[b.x, b.y]];
+    for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; pts.push([b.x + Math.cos(a) * 0.55, b.y + Math.sin(a) * 0.55]); }
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + Math.PI / 8; pts.push([b.x + Math.cos(a) * 1.02, b.y + Math.sin(a) * 1.02]); }
+    return pts.map(p => cmToMarker(...p));
+  });
   window.__colourDebug = {};
 
   // the colours of the drawing (full camera picture, every 0.3 s while looking)
@@ -325,25 +333,33 @@ function startColourMagic(scene, say) {
 
   // the magic buttons. Each disc only shows its colour and white. A finger (or its shadow) brings other colours:
   // when much of a disc is "foreign", it is pressed. If all three look covered, the iPad is moving: ignore.
+  // A button is pressed when its spots look different from how that same button looked a moment ago without a finger.
+  // It learns each button from the camera itself, so it works with any printer, paper or light.
+  // Only the button that changed most counts; when all three change at once, the iPad moved or the light changed.
   const readButtons = (st, img, Hb, white, cmPx, now) => {
-    const r0 = Math.max(1, Math.round(cmPx * 0.22));
+    const r0 = Math.max(1, Math.round(cmPx * 0.16));
     const fr = st.buttons.map((b, i) => {
       const cols = [];
       for (const [x, z] of btnPts[i]) { const p = applyH(Hb, x, z), v = read(img, p[0], p[1], r0); if (!v) return null; cols.push(norm(v, white)); }
-      if (!b.disc) b.disc = BTN_INK[b.id].slice();
-      const ring = cols.filter(c2 => dist(c2, b.disc) < 110);
-      const foreign = cols.filter(c2 => dist(c2, b.disc) > 75 && dist(c2, W245) > 75).length / cols.length;
-      // learn the real printed colour of the disc
-      if (ring.length >= 6 && foreign < 0.1) { const m = [0, 1, 2].map(k => ring.reduce((a, c2) => a + c2[k], 0) / ring.length); b.disc = b.disc.map((x, k) => x * 0.8 + m[k] * 0.2); b.n++; }
-      return foreign;
+      b.cols = cols;
+      if (!b.base) { b.base = cols.map(c2 => c2.slice()); b.n = 0; return 0; }
+      return cols.filter((c2, k) => dist(c2, b.base[k]) > 52).length / cols.length;
     });
-    const nHot = fr.filter(f => f !== null && f > 0.35).length;
+    const ok = fr.filter(f => f !== null).sort((x, y) => y - x);
+    const allMoved = ok.length === 3 && ok[2] > 0.3;
     const top = fr.reduce((bi, f, i) => (f !== null && (bi < 0 || f > fr[bi]) ? i : bi), -1);
     st.buttons.forEach((b, i) => {
       const f = fr[i]; if (f === null) return;
-      b.hot = nHot < 3 && i === top && f > 0.35 ? b.hot + 1 : 0;
-      if (!b.pressed && b.hot >= 2 && b.n >= 3) { b.pressed = true; b.since = now; cmButton(st, b.id); }
-      if (b.pressed) { b.cold = f < 0.13 ? b.cold + 1 : 0; if (b.cold >= 2) { b.pressed = false; b.cold = 0; } }
+      const second = ok[0] === f ? (ok[1] || 0) : ok[0];
+      const hot = !allMoved && i === top && f >= 0.33 && f - second >= 0.2;
+      b.hot = hot ? b.hot + 1 : 0;
+      if (!b.pressed && b.hot >= 2 && b.n >= 4) { b.pressed = true; b.since = now; cmButton(st, b.id); }
+      if (b.pressed) { b.cold = f < 0.16 ? b.cold + 1 : 0; if (b.cold >= 2) { b.pressed = false; b.cold = 0; } }
+      // keep learning the button without a finger: slowly, and only the spots that look the same
+      if (!b.pressed && !hot && !allMoved && b.base) { b.cols.forEach((c2, k) => { if (dist(c2, b.base[k]) < 40) b.base[k] = b.base[k].map((x, j) => x * 0.75 + c2[j] * 0.25); }); b.n++; }
+      // after a big move (or a new place on the table) learn the buttons again
+      b.moved = allMoved ? (b.moved || 0) + 1 : 0;
+      if (b.moved > 5) { b.base = null; b.moved = 0; b.hot = 0; }
     });
     window.__btnDebug = fr.map(f => f === null ? -1 : Math.round(f * 100));
   };

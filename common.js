@@ -38,29 +38,34 @@ const MODELS = {
   // the lid is hinged at the back edge and opens; a star jumps out
   gift: (c = '#D7263D', rib = '#F5B700') => {
     // a hollow box: 4 walls and a floor, darker inside so it looks deep when the lid opens.
-    // Each wall = an outer layer (box colour) + an inner layer (darker), side by side, never overlapping (no flicker).
-    const Wd = 0.7, Ht = 0.55, t1 = 0.03, t2 = 0.025, o = Wd / 2, dk = shade(c, 0.45);
-    const lh = Ht - 0.05, ly = 0.05 + lh / 2, a = o - t1, b = o - t1 - t2 / 2;
+    // No two faces ever touch: every layer keeps a hair's gap from its neighbour, so nothing flickers on an iPad.
+    const Wd = 0.7, Ht = 0.55, t1 = 0.03, t2 = 0.024, g = 0.004, e = 0.004, o = Wd / 2, dk = shade(c, 0.45);
+    const a = o - t1 - g;                       // the outside of the dark lining
+    const lb = 0.052, lt = Ht - 0.006, lh = lt - lb, ly = (lb + lt) / 2;
     const inner = (w, h, d, x, y, z, extra = '') => P.box(w, h, d, x, y, z, dk, 'class="inner' + extra);
     return toy('gift',
-      P.box(Wd, 0.03, Wd, 0, 0.015, 0, c) +
+      // bottom (inside the walls), front and back walls (full width), side walls (between them, not touching)
+      inner(Wd - 2 * t1 - 2 * e, 0.03, Wd - 2 * t1 - 2 * e, 0, 0.015, 0, '"') +
       P.box(Wd, Ht, t1, 0, Ht / 2, o - t1 / 2, c) + P.box(Wd, Ht, t1, 0, Ht / 2, -o + t1 / 2, c) +
-      P.box(t1, Ht, Wd - 2 * t1, o - t1 / 2, Ht / 2, 0, c) + P.box(t1, Ht, Wd - 2 * t1, -o + t1 / 2, Ht / 2, 0, c) +
-      inner(2 * a, lh, t2, 0, ly, b, '"') + inner(2 * a, lh, t2, 0, ly, -b, '"') +
-      inner(t2, lh, 2 * a - 2 * t2, b, ly, 0, '"') + inner(t2, lh, 2 * a - 2 * t2, -b, ly, 0, '"') +
-      P.box(2 * a, 0.02, 2 * a, 0, 0.04, 0, dk, `class="inner glow floor" material="color:${dk}; emissive:#FFD23F; emissiveIntensity:0"`) +
-      // ribbon only on the outside faces
-      P.box(0.14, Ht, 0.012, 0, Ht / 2, o + 0.006, rib) + P.box(0.14, Ht, 0.012, 0, Ht / 2, -o - 0.006, rib) +
-      P.box(0.012, Ht, 0.14, o + 0.006, Ht / 2, 0, rib) + P.box(0.012, Ht, 0.14, -o - 0.006, Ht / 2, 0, rib) +
+      P.box(t1, Ht, Wd - 2 * t1 - 2 * e, o - t1 / 2, Ht / 2, 0, c) + P.box(t1, Ht, Wd - 2 * t1 - 2 * e, -o + t1 / 2, Ht / 2, 0, c) +
+      // the dark lining, a little inside the walls; the side pieces stop short of the front and back pieces
+      inner(2 * a, lh, t2, 0, ly, a - t2 / 2, '"') + inner(2 * a, lh, t2, 0, ly, -a + t2 / 2, '"') +
+      inner(t2, lh, 2 * (a - t2 - e), a - t2 / 2, ly, 0, '"') + inner(t2, lh, 2 * (a - t2 - e), -a + t2 / 2, ly, 0, '"') +
+      // the floor that glows when the lid opens: above the bottom, inside the lining
+      P.box(2 * (a - t2) - 0.003, 0.014, 2 * (a - t2) - 0.003, 0, 0.044, 0, dk, `class="inner glow floor" material="color:${dk}; emissive:#FFD23F; emissiveIntensity:0"`) +
+      // ribbon only on the outside faces (a hair away from the walls)
+      P.box(0.14, Ht, 0.012, 0, Ht / 2, o + 0.007, rib) + P.box(0.14, Ht, 0.012, 0, Ht / 2, -o - 0.007, rib) +
+      P.box(0.012, Ht, 0.14, o + 0.007, Ht / 2, 0, rib) + P.box(0.012, Ht, 0.14, -o - 0.007, Ht / 2, 0, rib) +
       // a little gift tag hanging on the front
-      P.box(0.13, 0.085, 0.008, 0.21, 0.36, o + 0.006, '#FFFDF4', 'rotation="0 0 -12"') + P.cyl(0.006, 0.12, 0.13, 0.43, o + 0.006, '#C8A24A', '0 0 55') +
-      P.sph(0.012, 0.165, 0.38, o + 0.012, '#C8A24A') +
-      P.g('surprise', '0 0.25 0', P.star(0.2, 0, 0, 0, '#F5B700', 'class="glow"'), '0 0 0').replace('class="surprise"', 'class="surprise" scale="0.01 0.01 0.01"') +
-      P.g('lid', '0 0.55 -0.39',
-        P.box(0.78, 0.14, 0.78, 0, 0.07, 0.39, c) + P.box(0.14, 0.175, 0.83, 0, 0.07, 0.39, rib) + P.box(0.83, 0.175, 0.14, 0, 0.07, 0.39, rib) +
+      P.box(0.13, 0.085, 0.008, 0.21, 0.36, o + 0.008, '#FFFDF4', 'rotation="0 0 -12"') + P.cyl(0.006, 0.12, 0.13, 0.43, o + 0.008, '#C8A24A', '0 0 55') +
+      P.sph(0.012, 0.165, 0.38, o + 0.014, '#C8A24A') +
+      P.g('surprise', '0 0.25 0', P.star(0.2, 0, 0, 0, '#F5B700', 'class="glow"'), '0 0 0').replace('class="surprise"', 'class="surprise" scale="0.01 0.01 0.01" visible="false"') +
+      // the lid rests just above the walls
+      P.g('lid', '0 0.553 -0.39',
+        P.box(0.78, 0.14, 0.78, 0, 0.07, 0.39, c) + P.box(0.14, 0.176, 0.83, 0, 0.07, 0.39, rib) + P.box(0.83, 0.174, 0.14, 0, 0.07, 0.39, rib) +
         // a big bow: two loops, two tails and a knot
         P.ell(0.15, 0.09, 0.05, -0.13, 0.24, 0.39, rib, 'rotation="0 0 25"') + P.ell(0.15, 0.09, 0.05, 0.13, 0.24, 0.39, rib, 'rotation="0 0 -25"') +
-        P.box(0.06, 0.014, 0.2, -0.07, 0.15, 0.5, rib, 'rotation="0 25 0"') + P.box(0.06, 0.014, 0.2, 0.07, 0.15, 0.5, rib, 'rotation="0 -25 0"') +
+        P.box(0.06, 0.014, 0.2, -0.07, 0.165, 0.5, rib, 'rotation="0 25 0"') + P.box(0.06, 0.014, 0.2, 0.07, 0.165, 0.5, rib, 'rotation="0 -25 0"') +
         P.sph(0.055, 0, 0.215, 0.39, rib)));
   },
   openBox: () => toy('empty',
@@ -308,6 +313,7 @@ const ACTIONS = {
     const floor = t.querySelector('.floor');
     anim(floor, 'glow', 'property: material.emissiveIntensity; from: 0; to: 0.9; dur: 500; delay: 200');
     setTimeout(() => anim(floor, 'glow', 'property: material.emissiveIntensity; from: 0.9; to: 0; dur: 400'), 3100);
+    s.setAttribute('visible', true);
     anim(s, 'grow', 'property: scale; from: 0.01 0.01 0.01; to: 1 1 1; dur: 500; delay: 300; easing: easeOutBack');
     anim(s, 'rise', 'property: position; from: 0 0.25 0; to: 0 1.05 0; dur: 700; delay: 300; easing: easeOutQuad');
     anim(s, 'spin', 'property: rotation; from: 0 0 0; to: 0 720 0; dur: 2000; delay: 300; easing: easeInOutSine');
@@ -315,6 +321,7 @@ const ACTIONS = {
       anim(s, 'grow', 'property: scale; from: 1 1 1; to: 0.01 0.01 0.01; dur: 400; easing: easeInBack');
       anim(s, 'rise', 'property: position; from: 0 1.05 0; to: 0 0.25 0; dur: 500; easing: easeInQuad');
       anim(lid, 'open', 'property: rotation; from: -115 0 0; to: 0 0 0; dur: 500; delay: 350; easing: easeOutQuad');
+      setTimeout(() => s.setAttribute('visible', false), 450);
     }, 3000);
     SFX.play('open'); return 4000;
   },
@@ -366,7 +373,7 @@ const ACTIONS = {
   rattle(t) {
     anim(t, 'rattle', 'property: rotation; from: 0 0 -8; to: 0 0 8; dur: 90; dir: alternate; loop: 9; easing: easeInOutSine');
     setTimeout(() => anim(t, 'rattle', 'property: rotation; to: 0 0 0; dur: 120'), 900);
-    anim(t.querySelector('.lid'), 'hop', 'property: position; from: 0 0.55 -0.39; to: 0 0.63 -0.39; dur: 90; dir: alternate; loop: 9');
+    anim(t.querySelector('.lid'), 'hop', 'property: position; from: 0 0.553 -0.39; to: 0 0.63 -0.39; dur: 90; dir: alternate; loop: 9');
     SFX.play('rattle'); return 1100;
   },
   teddy(t) {
@@ -564,6 +571,7 @@ const HOLD_MS = 450;
 function holdMarkers(scene) {
   const marks = [...document.querySelectorAll('a-marker')];
   scene.object3D.onBeforeRender = () => {
+    if (window.__fixDepth) window.__fixDepth();
     const now = performance.now();
     marks.forEach(mk => {
       const a = mk.components['arjs-anchor'] && mk.components['arjs-anchor']._arAnchor;
@@ -573,6 +581,20 @@ function holdMarkers(scene) {
       else if (mk.__seenAt && now - mk.__seenAt < HOLD_MS) mk.object3D.visible = true;
     });
   };
+}
+// AR.js gives the camera a depth range of 0.1 to 1000. The toys are 1 to 30 units away, so that wastes most of the
+// depth precision, and on an iPad two close surfaces can flicker. Narrow it to 0.5 - 120 (x/y on screen do not change).
+function depthRange(scene, n = 0.5, f = 120) {
+  const fix = () => {
+    const m = scene.camera && scene.camera.projectionMatrix; if (!m || m.elements[11] !== -1) return;   // a normal perspective matrix only
+    const want10 = -(f + n) / (f - n), want14 = -2 * f * n / (f - n);
+    if (Math.abs(m.elements[10] - want10) > 1e-6 || Math.abs(m.elements[14] - want14) > 1e-6) {
+      m.elements[10] = want10; m.elements[14] = want14;
+      if (scene.camera.projectionMatrixInverse) scene.camera.projectionMatrixInverse.copy(m).invert();
+    }
+  };
+  window.__fixDepth = fix;   // run before every frame (holdMarkers), in case AR.js sets the matrix again
+  fix();
 }
 const isLive = (mk) => mk.__live !== undefined ? mk.__live : mk.object3D.visible;
 
@@ -617,7 +639,7 @@ function startAR(markupFn, after) {
     document.getElementById('start').remove();
     document.getElementById('stage').innerHTML = buildScene(markupFn());
     const scene = document.querySelector('a-scene');
-    scene.addEventListener('loaded', () => { fitCamera(scene); holdMarkers(scene); listenTaps(scene); after && after(scene); });
+    scene.addEventListener('loaded', () => { fitCamera(scene); depthRange(scene); holdMarkers(scene); listenTaps(scene); after && after(scene); });
   }, { once: true });
 }
 
