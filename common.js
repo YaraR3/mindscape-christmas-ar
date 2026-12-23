@@ -72,21 +72,26 @@ const MODELS = {
     let smile = '';
     for (let i = 0; i < 5; i++) { const a = Math.PI * (1.2 + i * 0.15); smile += coal((Math.cos(a) * 0.07).toFixed(3), (1.03 + Math.sin(a) * 0.04 + 0.04).toFixed(3), (0.158 - Math.abs(i - 2) * 0.012).toFixed(3), 0.015); }
     const twigs = (side) => P.cyl(0.012, 0.12, side * 0.04, 0.33, 0, '#8B5A2B', `0 0 ${side * 40}`) + P.cyl(0.012, 0.1, -side * 0.035, 0.24, 0, '#8B5A2B', `0 0 ${-side * 40}`);
+    // three balls in their own groups so he can melt and be built again, ball by ball
     return toy('snowman',
-      P.sph(0.3, 0, 0.3, 0, '#FFFFFF') + P.sph(0.22, 0, 0.74, 0, '#FFFFFF') + P.sph(0.16, 0, 1.08, 0, '#FFFFFF') +
-      // carrot nose, coal eyes with a shine, coal smile, coal buttons
-      P.cone(0.04, 0.0, 0.2, 0, 1.08, 0.23, '#F28C28', '90 0 0') +
-      coal(-0.06, 1.14, 0.135, 0.026) + coal(0.06, 1.14, 0.135, 0.026) + P.sph(0.008, -0.052, 1.15, 0.16, '#F8F8F8') + P.sph(0.008, 0.068, 1.15, 0.16, '#F8F8F8') +
-      smile +
-      coal(0, 0.84, 0.205, 0.03) + coal(0, 0.72, 0.22, 0.03) + coal(0, 0.42, 0.29, 0.032) +
-      // scarf with two hanging ends
-      P.tor(0.15, 0.045, 0, 0.94, 0, scarf) + P.box(0.07, 0.24, 0.035, 0.07, 0.8, 0.17, scarf, 'rotation="10 0 -8"') + P.box(0.07, 0.2, 0.035, 0.13, 0.82, 0.14, scarf, 'rotation="10 0 12"') +
+      P.g('ball1', '0 0 0', P.sph(0.3, 0, 0.3, 0, '#FFFFFF') + coal(0, 0.42, 0.29, 0.032)) +
+      P.g('ball2', '0 0 0', P.sph(0.22, 0, 0.74, 0, '#FFFFFF') + coal(0, 0.84, 0.205, 0.03) + coal(0, 0.72, 0.22, 0.03) +
+        // scarf with two hanging ends
+        P.tor(0.15, 0.045, 0, 0.94, 0, scarf) + P.box(0.07, 0.24, 0.035, 0.07, 0.8, 0.17, scarf, 'rotation="10 0 -8"') + P.box(0.07, 0.2, 0.035, 0.13, 0.82, 0.14, scarf, 'rotation="10 0 12"') +
+        // stick arms with little twigs
+        P.g('', '-0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B') + twigs(-1), '0 0 60') +
+        P.g('arm', '0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B') + twigs(1), '0 0 -60')) +
+      // head: coal eyes with a shine, coal smile
+      P.g('ball3', '0 0 0', P.sph(0.16, 0, 1.08, 0, '#FFFFFF') +
+        coal(-0.06, 1.14, 0.135, 0.026) + coal(0.06, 1.14, 0.135, 0.026) + P.sph(0.008, -0.052, 1.15, 0.16, '#F8F8F8') + P.sph(0.008, 0.068, 1.15, 0.16, '#F8F8F8') +
+        smile) +
+      // carrot nose
+      P.g('nose', '0 1.08 0.23', P.cone(0.04, 0.0, 0.2, 0, 0, 0, '#F28C28', '90 0 0')) +
       // top hat with a red band and a holly leaf
       P.g('hat', '0 1.22 0', P.cyl(0.2, 0.03, 0, 0, 0, '#2B2B2B') + P.cyl(0.12, 0.2, 0, 0.11, 0, '#2B2B2B') + P.cyl(0.123, 0.045, 0, 0.04, 0, '#C8102E') +
         P.ell(0.04, 0.018, 0.012, 0.07, 0.05, 0.1, '#1E8A4C', 'rotation="0 0 30"') + P.sph(0.016, 0.04, 0.06, 0.115, '#E8203A')) +
-      // stick arms with little twigs
-      P.g('', '-0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B') + twigs(-1), '0 0 60') +
-      P.g('arm', '0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B') + twigs(1), '0 0 -60'));
+      // the puddle he becomes in the sun (hidden until then)
+      P.cyl(0.55, 0.012, 0, 0.006, 0, '#CFEFFF', '0 0 0', 'class="puddle" scale="0.01 1 0.01"'));
   },
   // the lights are off until you tap: then they switch on and twinkle
   tree: (withStar = true) => {
@@ -278,6 +283,9 @@ const SFX = {
       whoosh: () => { this.noise(0, 1.2, 0.35, 900); this.tone(120, 0, 1.2, 'sawtooth', 0.08, 900); },
       hug: () => { this.tone(523, 0, 0.25, 'sine', 0.2, 659); this.tone(659, 0.3, 0.4, 'sine', 0.2, 523); },
       hello: () => { this.tone(392, 0, 0.2, 'triangle', 0.22); this.tone(523, 0.22, 0.3, 'triangle', 0.22); this.tone(659, 0.55, 0.35, 'triangle', 0.18); },
+      drip: () => { for (let i = 0; i < 6; i++) this.tone(1400 - i * 120, i * 0.38, 0.18, 'sine', 0.18, 500); },
+      pop: () => { this.tone(500, 0, 0.12, 'sine', 0.25, 1300); },
+      rattle: () => { for (let i = 0; i < 7; i++) { this.noise(i * 0.1, 0.07, 0.4, 2200); this.tone(700 + (i % 2) * 200, i * 0.1, 0.05, 'square', 0.05); } },
       hop: () => { this.tone(400, 0, 0.18, 'square', 0.08, 900); this.tone(500, 0.45, 0.18, 'square', 0.08, 1100); },
     };
     if (fx[name]) return fx[name]();
@@ -322,6 +330,44 @@ const ACTIONS = {
     anim(t.querySelector('.arm'), 'wave', 'property: rotation; from: 0 0 -75; to: 0 0 5; dur: 300; dir: alternate; loop: 10; easing: easeInOutSine');
     anim(t.querySelector('.hat'), 'hop', 'property: position; from: 0 1.22 0; to: 0 1.45 0; dur: 250; dir: alternate; loop: 6; easing: easeOutQuad');
     SFX.play('hello'); return 3000;
+  },
+  // the sun melts him into a puddle: head first, then the middle, then the bottom; the hat and the carrot fall on the puddle
+  melt(t) {
+    ['ball3', 'ball2', 'ball1'].forEach((b, i) => anim(t.querySelector('.' + b), 'melt', `property: scale; from: 1 1 1; to: 1.35 0.04 1.35; dur: 1100; delay: ${i * 500}; easing: easeInQuad`));
+    anim(t.querySelector('.hat'), 'fall', 'property: position; from: 0 1.22 0; to: 0.2 0.19 0.12; dur: 1400; delay: 300; easing: easeInQuad');
+    anim(t.querySelector('.hat'), 'tip', 'property: rotation; from: 0 0 0; to: 0 0 -80; dur: 1400; delay: 300; easing: easeInQuad');
+    anim(t.querySelector('.nose'), 'fall', 'property: position; from: 0 1.08 0.23; to: -0.16 0.04 0.3; dur: 1300; delay: 150; easing: easeInQuad');
+    anim(t.querySelector('.puddle'), 'grow', 'property: scale; from: 0.01 1 0.01; to: 1 1 1; dur: 2200; delay: 200; easing: easeOutQuad');
+    t.dataset.melted = '1';
+    SFX.play('drip'); return 2700;
+  },
+  // snow! he is built again, ball by ball, then the hat and the carrot hop back on
+  build(t) {
+    const b1 = t.querySelector('.ball1'), b2 = t.querySelector('.ball2'), b3 = t.querySelector('.ball3');
+    anim(t.querySelector('.puddle'), 'grow', 'property: scale; from: 1 1 1; to: 0.01 1 0.01; dur: 700; easing: easeInQuad');
+    anim(b1, 'melt', 'property: scale; from: 0.3 0.3 0.3; to: 1 1 1; dur: 600; easing: easeOutBack');
+    [b2, b3].forEach((b, i) => {
+      b.setAttribute('scale', '0.01 0.01 0.01');
+      setTimeout(() => {
+        b.setAttribute('scale', '1 1 1'); b.removeAttribute('animation__melt');
+        anim(b, 'drop', 'property: position; from: 0 1.1 0; to: 0 0 0; dur: 500; easing: easeOutBack'); SFX.play('pop');
+      }, 700 + i * 650);
+    });
+    setTimeout(() => {
+      anim(t.querySelector('.hat'), 'fall', 'property: position; from: 0 2 0; to: 0 1.22 0; dur: 500; easing: easeOutBack');
+      anim(t.querySelector('.hat'), 'tip', 'property: rotation; from: 0 0 -80; to: 0 0 0; dur: 400');
+      anim(t.querySelector('.nose'), 'fall', 'property: position; from: -0.16 0.04 0.3; to: 0 1.08 0.23; dur: 500; delay: 250; easing: easeOutBack');
+      SFX.play('pop');
+    }, 2000);
+    setTimeout(() => { delete t.dataset.melted; SFX.play('hello'); }, 2700);
+    return 3000;
+  },
+  // the blue gift rattles when the iPad is shaken
+  rattle(t) {
+    anim(t, 'rattle', 'property: rotation; from: 0 0 -8; to: 0 0 8; dur: 90; dir: alternate; loop: 9; easing: easeInOutSine');
+    setTimeout(() => anim(t, 'rattle', 'property: rotation; to: 0 0 0; dur: 120'), 900);
+    anim(t.querySelector('.lid'), 'hop', 'property: position; from: 0 0.55 -0.39; to: 0 0.63 -0.39; dur: 90; dir: alternate; loop: 9');
+    SFX.play('rattle'); return 1100;
   },
   teddy(t) {
     anim(t.querySelector('.body'), 'hug', 'property: scale; from: 1 1 1; to: 1.12 0.9 1.12; dur: 300; dir: alternate; loop: 4; easing: easeInOutSine');
@@ -406,13 +452,14 @@ const LINES = {
   gift: 'Ta-da! A star was inside!', tree: 'The lights are on!', snowman: 'Hello! Wave back!', teddy: 'A big teddy hug!',
   train: 'Choo choo!', rocket: '3, 2, 1... blast off!', drum: 'Ba-dum, ba-dum!', ball: 'Boing, boing!', star: 'Shine bright!',
   bell: 'Ding, dong!', cane: 'Hop, hop, twirl!', ornament: 'Swing and sparkle!', empty: 'Colour your code first!',
+  melt: 'Oh no, the sun! I am melting!', build: 'Snow! You built me again!', rattle: 'Something is inside! Tap to open it!',
   dance: 'Dance party!', love: 'Lots of love!', sleepy: 'Zzz... colour me to wake me up!',
 };
 // effects around each toy when it is tapped (see the fx-burst component below)
 const EFFECTS = {
   gift: ['confetti', 'sparkles'], tree: ['snow', 'sparkles'], snowman: ['snow'], teddy: ['hearts'], train: ['sparkles'],
   rocket: ['sparkles', 'smoke'], drum: ['notes'], ball: ['ripple', 'confetti'], star: ['bigsparkles'], bell: ['notes', 'sparkles'],
-  cane: ['candy'], ornament: ['sparkles', 'snow'], empty: [], dance: ['notes'], love: ['hearts', 'confetti'], sleepy: [],
+  cane: ['candy'], ornament: ['sparkles', 'snow'], melt: ['smoke'], build: ['snow'], rattle: [], empty: [], dance: ['notes'], love: ['hearts', 'confetti'], sleepy: [],
 };
 // add an effect next to a toy; pos (optional) = 'x y z' in the toy's own units
 function fx(toyEl, type, pos) {
@@ -534,6 +581,7 @@ const isLive = (mk) => mk.__live !== undefined ? mk.__live : mk.object3D.visible
 AFRAME.registerComponent('spin', {
   schema: { dur: { default: 9000 } },
   tick(t, dt) {
+    if (this.el.__noSpin) return;
     const mk = this.el.parentNode; if (mk && mk.object3D && !mk.object3D.visible) return;
     this.el.object3D.rotation.y += Math.min(dt, 50) / this.data.dur * Math.PI * 2;
   },
@@ -622,6 +670,7 @@ function listenTaps(scene) {
   let lastTap = 0;
   const V = new AFRAME.THREE.Vector3();
   const handle = (x, y) => {
+    if (window.PAINTING) return;
     if (Date.now() - lastTap < 350) return; lastTap = Date.now();
     const seen = TAPS.filter(t => t.marker.object3D.visible);
     if (!seen.length) return;

@@ -227,7 +227,7 @@ function cmButton(st, id) {
   if (line) CM.say(line);
 }
 function cmTap(code) { const st = cmState(code); const line = act(st.toy); if (line) CM.say(line); }
-function cmRecolour(code) { const st = cmState(code); cmLook(st, performance.now()); }
+function cmRecolour(code) { const st = cmState(code); st.digital = false; cmLook(st, performance.now()); }
 
 function cmFriends(a, b) {
   CM.flying = true; CM.friendsNext = performance.now() + FRIENDS_EVERY;
@@ -349,6 +349,7 @@ function startColourMagic(scene, say) {
   };
 
   const step = (now) => {
+    if (window.PAINTING) return;    // a toy is being painted on the screen: the page is not read
     const video = document.querySelector('video'); if (!video || !video.videoWidth) return;
     const live = Object.keys(COLOUR_PAGES).map(code => document.getElementById('m' + code)).filter(mk => mk && isLive(mk)).map(mk => cmState(mk.id.slice(1)));
     if (!live.length) return;
@@ -359,7 +360,8 @@ function startColourMagic(scene, say) {
     const due = st => !st.locked && now - (st.lastFull || 0) > 280;
     const fullImg = live.some(due) ? { d: ctx.getImageData(0, 0, W, H).data, x0: 0, y0: 0, w: W, h: H } : null;
     live.forEach(st => {
-      if (now - st.lastSeen > 1500) { st.seenSince = now; cmLook(st, now, true); }   // (back) in view: read the colours
+      // (back) in view: read the colours, unless the child painted this toy on the screen (those colours stay)
+      if (now - st.lastSeen > 1500) { st.seenSince = now; if (!st.digital) cmLook(st, now, true); }
       st.lastSeen = now;
       st.mkPx = MK.map(([x, z]) => toPx(st.mk, x, z));
       let img = fullImg;

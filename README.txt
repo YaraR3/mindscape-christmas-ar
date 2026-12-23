@@ -7,6 +7,12 @@ What is inside
                Play with the on-screen buttons (star = its own trick, note = dance, heart = hearts,
                palette = read the colours again, - / + = toy size) or the 3 magic buttons printed on the page
                (put a finger on one). Two different pages side by side: a magic star flies between the toys.
+               Digital colouring (paint.js): the yellow brush above the toy opens paint mode. The toy stays still in the
+               middle, turns white; pick a crayon, tap a part to fill it, swipe to turn it. Undo, all white, my paper
+               colours, green tick = done. Painted colours stay on that page until the palette button reads the paper again.
+               Demo cards: snowman 63 = sun / snow buttons (melts, then built again ball by ball); tree 47 = each tap
+               hangs an ornament, the 8th lights the star, the next tap starts again; gift 59 = shake the iPad (Safari asks
+               once for the motion sensor when you press Let's go), tap = opens with a different surprise each time.
                Only the 8 colouring codes and the demo cards 63, 47, 59 show a toy; any other code shows nothing.
   hunt.html    Find the Lost Magic: treasure hunt with 6 stations and a tree finale
   Printing: Mindscape - Day1_AR_Markers.docx (demo cards, 8 colouring pages, hunt cards). Print at 100%.

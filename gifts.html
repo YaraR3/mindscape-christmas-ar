@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Bluro's Colour Magic Gifts</title>
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <link rel="icon" href="img/bluro-head.png">
 <script src="lib/aframe.min.js"></script>
 <script src="lib/aframe-ar.js"></script>
-<script src="common.js?v=15"></script>
-<script src="colour-magic.js?v=15"></script>
+<script src="common.js?v=16"></script>
+<script src="colour-magic.js?v=16"></script>
+<script src="paint.js?v=16"></script>
 </head>
 <body>
 <div id="start">
@@ -28,9 +29,23 @@
   <button data-do="note" aria-label="Dance"><svg viewBox="0 0 24 24"><path d="M9 17.5V5.2l10-2.2v11.5" fill="none" stroke="#009FD6" stroke-width="2.6" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="3.2" ry="2.5" fill="#009FD6"/><ellipse cx="16.6" cy="15" rx="3.2" ry="2.5" fill="#009FD6"/></svg></button>
   <button data-do="heart" aria-label="Love"><svg viewBox="0 0 24 24"><path d="M12 20.5s-8-4.9-8-10.6C4 7 6.1 5 8.5 5c1.6 0 2.8.8 3.5 2 .7-1.2 1.9-2 3.5-2C17.9 5 20 7 20 9.9c0 5.7-8 10.6-8 10.6z" fill="#E8203A"/></svg></button>
   <button data-do="colour" aria-label="Read my colours again"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z" fill="#fff" stroke="#003471" stroke-width="1.6"/><circle cx="7.5" cy="11" r="1.6" fill="#E8203A"/><circle cx="10" cy="7" r="1.6" fill="#F5B700"/><circle cx="14.5" cy="7" r="1.6" fill="#3DBB5A"/><circle cx="17" cy="10.5" r="1.6" fill="#009FD6"/></svg></button>
+  <button data-do="sun" class="ctx" aria-label="Sun: melt the snowman"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="#FFC21A"/><g stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg></button>
+  <button data-do="snow" class="ctx" aria-label="Snow: build the snowman"><svg viewBox="0 0 24 24"><g stroke="#009FD6" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.5 4.5L12 6.8l2.5-2.3M9.5 19.5L12 17.2l2.5 2.3"/></g></svg></button>
   <span class="gap"></span>
   <button data-do="smaller" aria-label="Smaller"><svg viewBox="0 0 24 24"><path d="M6 12h12" stroke="#003471" stroke-width="3" stroke-linecap="round"/></svg></button>
   <button data-do="bigger" aria-label="Bigger"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" stroke="#003471" stroke-width="3" stroke-linecap="round"/></svg></button>
+</div>
+<!-- digital colouring: the brush floats above the toy in view; the palette shows while painting -->
+<button id="brush" class="brush" aria-label="Paint this toy"><svg viewBox="0 0 24 24"><path d="M20.7 3.3c-.9-.9-2.3-.8-3.1.1l-7.4 8.2 2.2 2.2 8.2-7.4c.9-.8 1-2.2.1-3.1z" fill="#8B5A2B"/><path d="M9.3 12.6l2.1 2.1c-.3 2.6-2.4 4.9-6.9 5.6.9-1.2 1-2.3 1.2-3.4.3-2.3 1.6-4 3.6-4.3z" fill="#E8203A"/></svg></button>
+<div id="dim"></div>
+<div id="palette">
+  <div id="crayons"></div>
+  <div class="ptools">
+    <button data-p="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 7H4V2" fill="none" stroke="#003471" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 7a8 8 0 1 1-1.2 7" fill="none" stroke="#003471" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <button data-p="white" aria-label="All white again"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" fill="#fff" stroke="#003471" stroke-width="2"/><path d="M8 12a4 4 0 1 1 1.2 2.9" fill="none" stroke="#9AA9BA" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button data-p="paper" aria-label="My paper colours"><svg viewBox="0 0 24 24"><path d="M6 2.5h8l4 4v15H6z" fill="#fff" stroke="#003471" stroke-width="1.8" stroke-linejoin="round"/><circle cx="10" cy="11" r="1.7" fill="#E8203A"/><circle cx="14" cy="11" r="1.7" fill="#FFD23F"/><circle cx="10" cy="15.5" r="1.7" fill="#3DBB5A"/><circle cx="14" cy="15.5" r="1.7" fill="#2F6FD6"/></svg></button>
+    <button data-p="done" class="done" aria-label="Done"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
 </div>
 
 <script>
@@ -38,10 +53,84 @@
 // Only these codes get a toy: any other code the camera thinks it sees shows nothing.
 // Demo cards: printed by the teacher (used in the story deck).
 const DEMO = {
-  63: { name: 'Snowman', make: () => MODELS.snowman() },
-  47: { name: 'Christmas tree', make: () => MODELS.tree() },
-  59: { name: 'Dancing gift', make: () => MODELS.gift('#009FD6', '#FFFFFF') },
+  63: { name: 'Snowman', hello: 'Hooray! A snowman! Try the sun and the snow buttons!', make: () => MODELS.snowman(),
+        tap: (t) => t.dataset.melted ? (SFX.play('oops'), 'I am a puddle! Press the snow button to build me.') : act(t) },
+  47: { name: 'Christmas tree', hello: 'Hooray! A Christmas tree! Tap it to decorate it!', make: () => MODELS.tree(), tap: (t) => decorate(t) },
+  59: { name: 'Dancing gift', hello: 'Hooray! A gift! Shake the iPad, then tap to open it!', make: () => MODELS.gift('#009FD6', '#FFFFFF'), tap: (t) => openSurprise(t) },
 };
+
+// ---- Christmas tree card: every tap drops an ornament on the tree; with 8 the star lights up ----
+const ORN_COLS = ['#E8203A', '#2F6FD6', '#F5B700', '#8E44C9', '#3DBB5A', '#FF8FB1', '#F28C28', '#28C4FF'];
+const ORN_SPOTS = [[0.33, 0.3], [0.38, 2.4], [0.3, 4.4], [0.64, 1.2], [0.62, 3.4], [0.72, 5.4], [0.97, 0.5], [0.95, 3.0]];   // [height, angle]
+function treeRadius(y) {   // the outside of the tree at this height (its three cones)
+  const cones = [[0.225, 0.55, 0.48], [0.58, 0.5, 0.38], [0.885, 0.45, 0.27]];
+  const c = y < 0.56 ? cones[0] : y < 0.86 ? cones[1] : cones[2];
+  return c[2] * (1 - (y - c[0]) / c[1]);
+}
+function starMeshes(t) { const out = []; const s = t.querySelector('.topstar'); if (s) s.object3D.traverse(o => { if (o.isMesh) out.push(o); }); return out; }
+function darkStar() {
+  setTimeout(() => {
+    const t = document.querySelector('#m47 .toy');
+    starMeshes(t).forEach(m => { m.material.color.set('#8A8F99'); m.material.emissive.set('#000000'); });
+  }, 300);
+}
+function decorate(t) {
+  const n = +(t.dataset.orns || 0);
+  if (t.dataset.busy) return null;
+  if (n >= ORN_SPOTS.length) {     // all done: take them off and start again
+    t.querySelectorAll('.orn').forEach(o => { anim(o, 'grow', 'property: scale; to: 0.01 0.01 0.01; dur: 300; easing: easeInBack'); setTimeout(() => o.remove(), 350); });
+    starMeshes(t).forEach(m => { m.material.color.set('#8A8F99'); m.material.emissive.set('#000000'); });
+    t.dataset.orns = 0; SFX.play('whoosh');
+    return "Let's decorate again!";
+  }
+  const [y, a] = ORN_SPOTS[n], r = treeRadius(y) + 0.035, x = (Math.cos(a) * r).toFixed(3), z = (Math.sin(a) * r).toFixed(3), c = ORN_COLS[n];
+  const e = document.createElement('a-entity');
+  e.className = 'orn';
+  e.setAttribute('position', `${x} ${y + 0.9} ${z}`);
+  e.innerHTML = `<a-sphere radius="0.058" color="${c}" segments-width="14" segments-height="10" material="roughness: 0.35; emissive: ${c}; emissiveIntensity: 0.3"></a-sphere>` +
+    `<a-cylinder radius="0.02" height="0.03" position="0 0.062 0" color="#F5C542"></a-cylinder>`;
+  t.appendChild(e);
+  anim(e, 'drop', `property: position; from: ${x} ${y + 0.9} ${z}; to: ${x} ${y} ${z}; dur: 520; easing: easeInQuad`);
+  setTimeout(() => anim(e, 'drop', `property: position; from: ${x} ${y + 0.07} ${z}; to: ${x} ${y} ${z}; dur: 260; easing: easeOutQuad`), 530);
+  SFX.play('part', n % 6);
+  t.dataset.orns = n + 1;
+  if (n + 1 < ORN_SPOTS.length) return `${ORN_SPOTS.length - n - 1} more to go!`;
+  setTimeout(() => {           // the 8th: the star lights up and the lights twinkle
+    starMeshes(t).forEach(m => { m.material.color.set('#F5B700'); m.material.emissive.set('#FFB000'); m.material.emissiveIntensity = 0.9; });
+    act(t, 'tree'); fx(t, 'bigsparkles'); SFX.play('win');
+    document.getElementById('say').textContent = 'The star is shining! What a beautiful tree!';
+  }, 700);
+  return 'The last one!';
+}
+
+// ---- Blue gift card: shake the iPad to hear something inside; a tap opens it, with a new surprise each time ----
+const SURPRISES = [['teddy', 'A teddy'], ['ball', 'A ball'], ['bigStar', 'A happy star'], ['candyCane', 'A candy cane'], ['bell', 'A bell'], ['snowman', 'A little snowman']];
+let lastSurprise = -1;
+function openSurprise(t) {
+  if (t.dataset.busy) return null;
+  let i; do { i = Math.floor(Math.random() * SURPRISES.length); } while (i === lastSurprise);
+  lastSurprise = i;
+  const s = t.querySelector('.surprise');
+  s.innerHTML = `<a-entity soft-lit scale="0.42 0.42 0.42" position="0 -0.15 0">${MODELS[SURPRISES[i][0]]()}</a-entity>`;
+  act(t, 'gift');
+  return `Ta-da! ${SURPRISES[i][1]} was inside!`;
+}
+function listenShake(onShake) {
+  let prev = null, hits = [], lastShake = 0;
+  window.addEventListener('devicemotion', (e) => {
+    const a = e.accelerationIncludingGravity; if (!a || a.x === null) return;
+    if (prev) {
+      const d = Math.abs(a.x - prev.x) + Math.abs(a.y - prev.y) + Math.abs(a.z - prev.z), now = Date.now();
+      if (d > 22) { hits = hits.filter(h => now - h < 800); hits.push(now); if (hits.length >= 3 && now - lastShake > 1500) { lastShake = now; hits = []; onShake(); } }
+    }
+    prev = { x: a.x, y: a.y, z: a.z };
+  });
+}
+// iPad / iPhone ask once to use the motion sensor; it must be asked from a tap
+document.querySelector('#start button').addEventListener('click', () => {
+  try { if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().catch(() => {}); } catch (e) {}
+});
+
 // Colouring pages: the toy takes the child's colours (colour-magic.js).
 const PAGES = {
   5:  () => MODELS.teddy(),
@@ -66,11 +155,13 @@ startAR(() => CODES.map(id => PAGES[id]
     const mk = document.getElementById('m' + id);
     if (PAGES[id]) { onToyTap(mk, () => cmTap(id)); return; }
     mk.addEventListener('markerFound', () => {
-      say.textContent = `Hooray! ${DEMO[id].name}!`;
+      say.textContent = DEMO[id].hello;
       if (Date.now() - last > 2500) { SFX.play('found'); last = Date.now(); }
     });
-    onToyTap(mk, () => { const line = act(mk.querySelector('.toy')); if (line) say.textContent = line; });
+    onToyTap(mk, () => { const line = (DEMO[id].tap || ((t) => act(t)))(mk.querySelector('.toy')); if (line) say.textContent = line; });
   });
+  darkStar();
+  const painter = startPaint(scene, text => { say.textContent = text; });
 
   // ---- on-screen buttons ----
   let size = 1;
@@ -95,14 +186,47 @@ startAR(() => CODES.map(id => PAGES[id]
     });
     return best;
   };
+  // the brush floats just above the toy in view; the sun and snow buttons show with the snowman card
+  const brush = document.getElementById('brush'), B = new AFRAME.THREE.Box3(), C8 = new AFRAME.THREE.Vector3();
+  const ctx = [...document.querySelectorAll('#controls .ctx')];
+  setInterval(() => {
+    const id = window.PAINTING ? null : inView();
+    ctx.forEach(b => b.classList.toggle('show', id === 63));
+    if (id === null) { brush.classList.remove('show'); return; }
+    const m = document.querySelector('#m' + id + ' .model').object3D, r = scene.canvas.getBoundingClientRect();
+    B.setFromObject(m);
+    let top = Infinity, xs = 0;
+    for (let k = 0; k < 8; k++) {
+      C8.set(k & 1 ? B.max.x : B.min.x, k & 2 ? B.max.y : B.min.y, k & 4 ? B.max.z : B.min.z).project(scene.camera);
+      const sx = r.left + (C8.x + 1) / 2 * r.width, sy = r.top + (1 - C8.y) / 2 * r.height;
+      top = Math.min(top, sy); xs += sx / 8;
+    }
+    const x = Math.max(40, Math.min(innerWidth - 40, xs)), y = Math.max(96, Math.min(innerHeight - 170, top - 44));
+    brush.style.transform = `translate(${Math.round(x - 32)}px, ${Math.round(y - 32)}px)`;
+    brush.dataset.code = id; brush.classList.add('show');
+  }, 120);
+  listenShake(() => {
+    const mk = document.getElementById('m59'); if (window.PAINTING || !mk.__seenAt || performance.now() - mk.__seenAt > 2000) return;
+    const line = act(mk.querySelector('.toy'), 'rattle'); if (line) say.textContent = line;
+  });
+
   document.getElementById('controls').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const what = b.dataset.do;
+    if (what === 'sun' || what === 'snow') {
+      const t = document.querySelector('#m63 .toy');
+      if (what === 'sun' && t.dataset.melted) { say.textContent = 'I am already a puddle! Press the snow button.'; SFX.play('oops'); return; }
+      if (what === 'snow' && !t.dataset.melted) { say.textContent = 'I am already built! Press the sun to melt me.'; SFX.play('oops'); return; }
+      const line = act(t, what === 'sun' ? 'melt' : 'build'); if (line) say.textContent = line; return;
+    }
     if (what === 'smaller' || what === 'bigger') { setSize(size + (what === 'bigger' ? 0.2 : -0.2)); SFX.play('part', what === 'bigger' ? 4 : 1); return; }
     const id = inView();
     if (id === null) { say.textContent = 'Show me your colouring page first!'; SFX.play('oops'); return; }
     if (what === 'colour') { if (PAGES[id]) cmRecolour(id); else say.textContent = 'This card has no colours to read.'; return; }
-    const line = act(document.querySelector('#m' + id + ' .toy'), what === 'star' ? undefined : what === 'note' ? 'dance' : 'love');
+    const t = document.querySelector('#m' + id + ' .toy');
+    if (t.dataset.melted) { say.textContent = 'Build me first with the snow button!'; SFX.play('oops'); return; }
+    if (what === 'star' && DEMO[id] && DEMO[id].tap) { const l = DEMO[id].tap(t); if (l) say.textContent = l; return; }
+    const line = act(t, what === 'star' ? undefined : what === 'note' ? 'dance' : 'love');
     if (line) say.textContent = line;
   });
 });

@@ -52,3 +52,25 @@ html { background: #061433; }
 .controls .gap { width: 18px; }
 @media (max-width: 560px) { .controls button { width: 52px; height: 52px; } .controls svg { width: 30px; height: 30px; } .controls { gap: 8px; } .controls .gap { width: 6px; } }
 #turn { bottom: 100px; }
+
+/* digital colouring */
+#dim { position: fixed; inset: 0; z-index: -1; background: #061433b8; display: none; pointer-events: none; }
+body.painting #dim { display: block; }
+.controls .ctx { display: none; }
+.controls .ctx.show { display: flex; }
+.brush { position: fixed; left: 0; top: 0; z-index: 16; width: 64px; height: 64px; border-radius: 50%; border: 4px solid #fff; background: #FFD23F;
+  box-shadow: 0 4px 14px #0007; display: none; align-items: center; justify-content: center; padding: 0; transition: transform 0.12s linear; touch-action: manipulation; }
+.brush.show { display: flex; animation: brushIn 0.25s ease-out; }
+.brush svg { width: 38px; height: 38px; }
+@keyframes brushIn { from { opacity: 0; } to { opacity: 1; } }
+#palette { position: fixed; left: 0; right: 0; bottom: 12px; z-index: 16; display: none; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 22px; padding: 0 10px; }
+body.painting #palette { display: flex; }
+body.painting .controls, body.painting #turn { display: none !important; }
+#crayons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; background: #ffffffe6; padding: 8px 12px; border-radius: 40px; box-shadow: 0 4px 14px #0005; }
+.crayon { width: 48px; height: 48px; border-radius: 50%; border: 3px solid #00347133; padding: 0; transition: transform 0.12s; touch-action: manipulation; }
+.crayon.on { transform: scale(1.22); border: 4px solid #003471; box-shadow: 0 0 0 3px #fff, 0 0 0 6px #009FD6; }
+.ptools { display: flex; gap: 10px; }
+.ptools button { width: 58px; height: 58px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 4px 12px #0005; display: flex; align-items: center; justify-content: center; padding: 0; touch-action: manipulation; }
+.ptools button svg { width: 30px; height: 30px; }
+.ptools button.done { background: #3DBB5A; width: 70px; height: 70px; }
+.ptools button.done svg { width: 38px; height: 38px; }
