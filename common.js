@@ -82,14 +82,14 @@ const MODELS = {
       P.g('ball1', '0 0 0', P.sph(0.3, 0, 0.3, 0, '#FFFFFF') + coal(0, 0.42, 0.29, 0.032)) +
       P.g('ball2', '0 0 0', P.sph(0.22, 0, 0.74, 0, '#FFFFFF') + coal(0, 0.84, 0.205, 0.03) + coal(0, 0.72, 0.22, 0.03) +
         // scarf with two hanging ends
-        P.tor(0.15, 0.045, 0, 0.94, 0, scarf) + P.box(0.07, 0.24, 0.035, 0.07, 0.8, 0.17, scarf, 'rotation="10 0 -8"') + P.box(0.07, 0.2, 0.035, 0.13, 0.82, 0.14, scarf, 'rotation="10 0 12"') +
+        P.tor(0.15, 0.042, 0, 0.91, 0, scarf) + P.box(0.07, 0.24, 0.035, 0.07, 0.77, 0.18, scarf, 'rotation="10 0 -8"') + P.box(0.07, 0.2, 0.035, 0.13, 0.79, 0.15, scarf, 'rotation="10 0 12"') +
         // stick arms with little twigs
         P.g('', '-0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B') + twigs(-1), '0 0 60') +
         P.g('arm', '0.18 0.78 0', P.cyl(0.02, 0.45, 0, 0.225, 0, '#8B5A2B') + twigs(1), '0 0 -60')) +
       // head: coal eyes with a shine, coal smile
       P.g('ball3', '0 0 0', P.sph(0.16, 0, 1.08, 0, '#FFFFFF') +
         coal(-0.06, 1.14, 0.135, 0.026) + coal(0.06, 1.14, 0.135, 0.026) + P.sph(0.008, -0.052, 1.15, 0.16, '#F8F8F8') + P.sph(0.008, 0.068, 1.15, 0.16, '#F8F8F8') +
-        smile) +
+        smile + P.g('mouth', '0 1.035 0.145', P.ell(0.07, 0.045, 0.035, 0, 0, 0, '#3A1414')).replace('class="mouth"', 'class="mouth" scale="1 0.05 1"')) +
       // carrot nose
       P.g('nose', '0 1.08 0.23', P.cone(0.04, 0.0, 0.2, 0, 0, 0, '#F28C28', '90 0 0')) +
       // top hat with a red band and a holly leaf
@@ -291,6 +291,10 @@ const SFX = {
       drip: () => { for (let i = 0; i < 6; i++) this.tone(1400 - i * 120, i * 0.38, 0.18, 'sine', 0.18, 500); },
       pop: () => { this.tone(500, 0, 0.12, 'sine', 0.25, 1300); },
       rattle: () => { for (let i = 0; i < 7; i++) { this.noise(i * 0.1, 0.07, 0.4, 2200); this.tone(700 + (i % 2) * 200, i * 0.1, 0.05, 'square', 0.05); } },
+      throw: () => { this.noise(0, 0.22, 0.25, 900); },
+      thud: () => { this.noise(0, 0.12, 0.5, 400); this.tone(160, 0, 0.12, 'sine', 0.3, 70); },
+      ouch: () => { this.tone(700, 0.05, 0.12, 'square', 0.08, 1000); this.tone(1000, 0.18, 0.18, 'square', 0.08, 500); },
+      splat: () => { this.noise(0, 0.3, 0.6, 600); this.tone(220, 0, 0.25, 'sine', 0.3, 60); },
       hop: () => { this.tone(400, 0, 0.18, 'square', 0.08, 900); this.tone(500, 0.45, 0.18, 'square', 0.08, 1100); },
     };
     if (fx[name]) return fx[name]();
@@ -693,6 +697,7 @@ function listenTaps(scene) {
   const V = new AFRAME.THREE.Vector3();
   const handle = (x, y) => {
     if (window.PAINTING) return;
+    if (window.tapHook) { window.tapHook(x, y); return; }
     if (Date.now() - lastTap < 350) return; lastTap = Date.now();
     const seen = TAPS.filter(t => t.marker.object3D.visible);
     if (!seen.length) return;

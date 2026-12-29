@@ -10,7 +10,11 @@ What is inside
                Digital colouring (paint.js): the yellow brush above the toy opens paint mode. The toy stays still in the
                middle, turns white; pick a crayon, tap a part to fill it, swipe to turn it. Undo, all white, my paper
                colours, green tick = done. Painted colours stay on that page until the palette button reads the paper again.
-               Demo cards: snowman 63 = sun / snow buttons (melts, then built again ball by ball); tree 47 = each tap
+               Snowman card 63 (fun.js) shows its own 3 buttons: hold the microphone = talk, he repeats it in a squeaky
+               voice (mic open only while the button is held, voice kept in memory just to play it back); sun/snow = melt
+               and build (one button); snowball = snowball fight (taps throw; hits knock the hat off, spin the carrot or
+               make him wobble; after 3 hits he throws one back and it splats on the screen; the X ends it).
+               Demo cards: snowman 63 = melts, then built again ball by ball; tree 47 = each tap
                hangs an ornament, the 8th lights the star, the next tap starts again; gift 59 = shake the iPad (Safari asks
                once for the motion sensor when you press Let's go), tap = opens with a different surprise each time.
                Only the 8 colouring codes and the demo cards 63, 47, 59 show a toy; any other code shows nothing.

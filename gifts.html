@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Bluro's Colour Magic Gifts</title>
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 <link rel="icon" href="img/bluro-head.png">
 <script src="lib/aframe.min.js"></script>
 <script src="lib/aframe-ar.js"></script>
-<script src="common.js?v=17"></script>
-<script src="colour-magic.js?v=17"></script>
-<script src="paint.js?v=17"></script>
+<script src="common.js?v=18"></script>
+<script src="colour-magic.js?v=18"></script>
+<script src="paint.js?v=18"></script>
+<script src="fun.js?v=18"></script>
 </head>
 <body>
 <div id="start">
@@ -25,12 +26,14 @@
 <div id="turn">Tip: turn it sideways for a bigger picture</div>
 <!-- on-screen buttons: they work on the toy you see (the one nearest the middle) -->
 <div class="controls" id="controls">
-  <button data-do="star" aria-label="Trick"><svg viewBox="0 0 24 24"><path d="M12 2.5l2.8 6.3 6.9.6-5.2 4.6 1.6 6.8L12 17.3l-6.1 3.5 1.6-6.8L2.3 9.4l6.9-.6z" fill="#F5B700"/></svg></button>
-  <button data-do="note" aria-label="Dance"><svg viewBox="0 0 24 24"><path d="M9 17.5V5.2l10-2.2v11.5" fill="none" stroke="#009FD6" stroke-width="2.6" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="3.2" ry="2.5" fill="#009FD6"/><ellipse cx="16.6" cy="15" rx="3.2" ry="2.5" fill="#009FD6"/></svg></button>
-  <button data-do="heart" aria-label="Love"><svg viewBox="0 0 24 24"><path d="M12 20.5s-8-4.9-8-10.6C4 7 6.1 5 8.5 5c1.6 0 2.8.8 3.5 2 .7-1.2 1.9-2 3.5-2C17.9 5 20 7 20 9.9c0 5.7-8 10.6-8 10.6z" fill="#E8203A"/></svg></button>
-  <button data-do="colour" aria-label="Read my colours again"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z" fill="#fff" stroke="#003471" stroke-width="1.6"/><circle cx="7.5" cy="11" r="1.6" fill="#E8203A"/><circle cx="10" cy="7" r="1.6" fill="#F5B700"/><circle cx="14.5" cy="7" r="1.6" fill="#3DBB5A"/><circle cx="17" cy="10.5" r="1.6" fill="#009FD6"/></svg></button>
-  <button data-do="sun" class="ctx" aria-label="Sun: melt the snowman"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="#FFC21A"/><g stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg></button>
-  <button data-do="snow" class="ctx" aria-label="Snow: build the snowman"><svg viewBox="0 0 24 24"><g stroke="#009FD6" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.5 4.5L12 6.8l2.5-2.3M9.5 19.5L12 17.2l2.5 2.3"/></g></svg></button>
+  <button data-do="star" class="gen" aria-label="Trick"><svg viewBox="0 0 24 24"><path d="M12 2.5l2.8 6.3 6.9.6-5.2 4.6 1.6 6.8L12 17.3l-6.1 3.5 1.6-6.8L2.3 9.4l6.9-.6z" fill="#F5B700"/></svg></button>
+  <button data-do="note" class="gen" aria-label="Dance"><svg viewBox="0 0 24 24"><path d="M9 17.5V5.2l10-2.2v11.5" fill="none" stroke="#009FD6" stroke-width="2.6" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="3.2" ry="2.5" fill="#009FD6"/><ellipse cx="16.6" cy="15" rx="3.2" ry="2.5" fill="#009FD6"/></svg></button>
+  <button data-do="heart" class="gen" aria-label="Love"><svg viewBox="0 0 24 24"><path d="M12 20.5s-8-4.9-8-10.6C4 7 6.1 5 8.5 5c1.6 0 2.8.8 3.5 2 .7-1.2 1.9-2 3.5-2C17.9 5 20 7 20 9.9c0 5.7-8 10.6-8 10.6z" fill="#E8203A"/></svg></button>
+  <button data-do="colour" class="gen" aria-label="Read my colours again"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z" fill="#fff" stroke="#003471" stroke-width="1.6"/><circle cx="7.5" cy="11" r="1.6" fill="#E8203A"/><circle cx="10" cy="7" r="1.6" fill="#F5B700"/><circle cx="14.5" cy="7" r="1.6" fill="#3DBB5A"/><circle cx="17" cy="10.5" r="1.6" fill="#009FD6"/></svg></button>
+  <!-- the snowman card's own buttons -->
+  <button data-do="talk" class="ctx" aria-label="Hold and talk"><svg viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#E8203A"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" fill="none" stroke="#003471" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button data-do="melt" class="ctx" aria-label="Melt or build the snowman"><svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="#FFC21A"/><g stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg><svg class="i-snow" viewBox="0 0 24 24"><g stroke="#009FD6" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.5 4.5L12 6.8l2.5-2.3M9.5 19.5L12 17.2l2.5 2.3"/></g></svg></button>
+  <button data-do="snowball" class="ctx" aria-label="Snowball fight"><svg class="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="#D6ECFA" stroke="#2F6FD6" stroke-width="2"/><path d="M7.6 9.6c1.6-1.2 3.4-1.2 5 0M11 15.6c1.6.9 3.3.6 4.6-.5" stroke="#7FB8E0" stroke-width="2" fill="none" stroke-linecap="round"/></svg><svg class="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#E8203A" stroke-width="3.4" stroke-linecap="round"/></svg></button>
   <span class="gap"></span>
   <button data-do="smaller" aria-label="Smaller"><svg viewBox="0 0 24 24"><path d="M6 12h12" stroke="#003471" stroke-width="3" stroke-linecap="round"/></svg></button>
   <button data-do="bigger" aria-label="Bigger"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" stroke="#003471" stroke-width="3" stroke-linecap="round"/></svg></button>
@@ -38,6 +41,7 @@
 <!-- digital colouring: the brush floats above the toy in view; the palette shows while painting -->
 <button id="brush" class="brush" aria-label="Paint this toy"><svg viewBox="0 0 24 24"><path d="M20.7 3.3c-.9-.9-2.3-.8-3.1.1l-7.4 8.2 2.2 2.2 8.2-7.4c.9-.8 1-2.2.1-3.1z" fill="#8B5A2B"/><path d="M9.3 12.6l2.1 2.1c-.3 2.6-2.4 4.9-6.9 5.6.9-1.2 1-2.3 1.2-3.4.3-2.3 1.6-4 3.6-4.3z" fill="#E8203A"/></svg></button>
 <div id="dim"></div>
+<div id="splat"><svg viewBox="0 0 200 180"><path d="M100 18c14 0 18 18 30 16s20-12 30-2-6 22 4 30 26 4 26 18-18 12-18 24 14 22 2 32-24-4-34 4-8 24-24 24-14-18-26-20-22 10-32 0 4-24-6-32-24-4-26-18 16-14 14-26-16-20-4-30 22 2 32-6 18-14 30-14z" fill="#FFFFFF" opacity="0.96"/><path d="M70 70c10-12 30-14 44-6" stroke="#D6ECFA" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="150" cy="40" r="10" fill="#fff"/><circle cx="30" cy="140" r="8" fill="#fff"/></svg><i style="left:32%"></i><i style="left:48%;animation-delay:.3s"></i><i style="left:63%;animation-delay:.15s"></i></div>
 <div id="palette">
   <div id="crayons"></div>
   <div class="ptools">
@@ -162,6 +166,7 @@ startAR(() => CODES.map(id => PAGES[id]
   });
   darkStar();
   const painter = startPaint(scene, text => { say.textContent = text; });
+  const fun = startFun(scene, text => { say.textContent = text; });
 
   // ---- on-screen buttons ----
   let size = 1;
@@ -192,6 +197,9 @@ startAR(() => CODES.map(id => PAGES[id]
   setInterval(() => {
     const id = window.PAINTING ? null : inView();
     ctx.forEach(b => b.classList.toggle('show', id === 63));
+    document.getElementById('controls').dataset.card = id === 63 ? 'snowman' : '';
+    document.querySelector('#controls [data-do="melt"]').classList.toggle('melted', !!document.querySelector('#m63 .toy').dataset.melted);
+    if (id !== null && id !== 63) fun.stop();     // another card in view: the snowball fight ends
     if (id === null) { brush.classList.remove('show'); return; }
     const m = document.querySelector('#m' + id + ' .model').object3D, r = scene.canvas.getBoundingClientRect();
     B.setFromObject(m);
@@ -213,12 +221,7 @@ startAR(() => CODES.map(id => PAGES[id]
   document.getElementById('controls').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const what = b.dataset.do;
-    if (what === 'sun' || what === 'snow') {
-      const t = document.querySelector('#m63 .toy');
-      if (what === 'sun' && t.dataset.melted) { say.textContent = 'I am already a puddle! Press the snow button.'; SFX.play('oops'); return; }
-      if (what === 'snow' && !t.dataset.melted) { say.textContent = 'I am already built! Press the sun to melt me.'; SFX.play('oops'); return; }
-      const line = act(t, what === 'sun' ? 'melt' : 'build'); if (line) say.textContent = line; return;
-    }
+    if (what === 'talk' || what === 'melt' || what === 'snowball') return;   // handled in fun.js
     if (what === 'smaller' || what === 'bigger') { setSize(size + (what === 'bigger' ? 0.2 : -0.2)); SFX.play('part', what === 'bigger' ? 4 : 1); return; }
     const id = inView();
     if (id === null) { say.textContent = 'Show me your colouring page first!'; SFX.play('oops'); return; }

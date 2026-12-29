@@ -74,3 +74,22 @@ body.painting .controls, body.painting #turn { display: none !important; }
 .ptools button svg { width: 30px; height: 30px; }
 .ptools button.done { background: #3DBB5A; width: 70px; height: 70px; }
 .ptools button.done svg { width: 38px; height: 38px; }
+
+/* test-card buttons: only the card in view shows its own; the general ones step aside */
+.controls[data-card="snowman"] .gen { display: none; }
+.controls button.rec { background: #E8203A; animation: recPulse 0.8s ease-in-out infinite; }
+.controls button.rec svg rect { fill: #fff; }
+@keyframes recPulse { 0%, 100% { box-shadow: 0 0 0 0 #E8203A88; } 50% { box-shadow: 0 0 0 12px #E8203A00; } }
+.controls [data-do="melt"] .i-snow, .controls [data-do="melt"].melted .i-sun { display: none; }
+.controls [data-do="melt"].melted .i-snow { display: block; }
+.controls [data-do="snowball"] .i-x, body.snowballs .controls [data-do="snowball"] .i-ball { display: none; }
+body.snowballs .controls [data-do="snowball"] .i-x { display: block; }
+body.snowballs .controls button:not([data-do="snowball"]), body.snowballs #brush { display: none !important; }
+body.snowballs .controls [data-do="snowball"] { background: #fff; box-shadow: 0 0 0 4px #E8203A; }
+#splat { position: fixed; z-index: 30; width: 46vmin; height: 42vmin; transform: translate(-50%, -50%) scale(0); pointer-events: none; opacity: 0; }
+#splat svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 8px #0004); }
+#splat i { position: absolute; top: 70%; width: 4.5vmin; height: 9vmin; border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%; background: #fff; opacity: 0.95; }
+#splat.show { animation: splatIn 3.2s ease-out forwards; }
+#splat.show i { animation: drip 2.6s ease-in 0.4s forwards; }
+@keyframes splatIn { 0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; } 8% { transform: translate(-50%, -50%) scale(1.08); } 14% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+@keyframes drip { to { transform: translateY(26vmin) scaleY(1.4); opacity: 0.5; } }
