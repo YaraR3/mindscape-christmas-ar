@@ -711,7 +711,7 @@ function listenTaps(scene) {
     best.fn(x, y);
   };
   document.addEventListener('pointerup', e => {
-    if (e.target.closest && e.target.closest('button, .overlay, .hud img.head, #start')) return;
+    if (e.target.closest && e.target.closest('button, .overlay, .hud img.head, #start, #splat, #sbScore')) return;
     handle(e.clientX, e.clientY);
   });
 }

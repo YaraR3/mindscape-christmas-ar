@@ -13,7 +13,9 @@ What is inside
                Snowman card 63 (fun.js) shows its own 3 buttons: hold the microphone = talk, he repeats it in a squeaky
                voice (mic open only while the button is held, voice kept in memory just to play it back); sun/snow = melt
                and build (one button); snowball = snowball fight (taps throw; hits knock the hat off, spin the carrot or
-               make him wobble; after 3 hits he throws one back and it splats on the screen; the X ends it).
+               make him wobble; after 3 hits he throws one back and it splats on the screen: rub it off with a finger; the X ends
+               it). A counter shows the hits and the record of this iPad; snow sticks on him where he is hit; after 3 hits he
+               sometimes jumps out of the way; every 5 hits a surprise (he dances, "snow monster", a snowstorm, champion).
                Tree card 47 (fun.js): every light plays a note when tapped (red C, gold D, blue E, white F, pink G);
                pencil = draw an ornament on a round pad, it hangs on the tree; music note = Jingle Bells, the next light
                to tap blinks (the tree turns to show it), then the tree plays the rest; green microphone = sing for up to

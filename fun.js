@@ -77,7 +77,40 @@ function sayItBack(t, buf, done) {
 }
 
 // ---------- snowballs ----------
-const Snowball = { on: false, hits: 0, busy: false, last: 0 };
+const Snowball = { on: false, hits: 0, busy: false, last: 0, score: 0, dodged: false };
+const REC_KEY = 'mindscape-snowball-record';
+const record = () => +(localStorage.getItem(REC_KEY) || 0);
+function showScore(pop) {
+  document.getElementById('sbN').textContent = Snowball.score;
+  document.getElementById('sbBest').textContent = 'Record ' + Math.max(record(), Snowball.score);
+  if (pop) { const n = document.getElementById('sbN'); n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); }
+}
+// a snowball that hits sticks on him, a little white splash, until the fight ends
+function stickSnow(t, local) {
+  const stuck = t.querySelectorAll('.stuck'); if (stuck.length >= 24) stuck[0].remove();
+  const e = document.createElement('a-entity'); e.className = 'stuck';
+  e.setAttribute('position', `${local.x.toFixed(3)} ${local.y.toFixed(3)} ${local.z.toFixed(3)}`);
+  const s = 0.045 + Math.random() * 0.025;
+  e.innerHTML = `<a-sphere radius="${s.toFixed(3)}" scale="1 0.75 0.6" segments-width="10" segments-height="8" color="#FFFFFF" material="roughness: 0.9; emissive: #DCEBFA; emissiveIntensity: 0.3"></a-sphere>` +
+    `<a-sphere radius="${(s * 0.55).toFixed(3)}" position="${(s * 0.8).toFixed(3)} ${(-s * 0.4).toFixed(3)} 0" segments-width="8" segments-height="6" color="#FFFFFF"></a-sphere>`;
+  t.appendChild(e);
+}
+function clearStuck(t) { t.querySelectorAll('.stuck').forEach(e => { anim(e, 'go', 'property: scale; to: 0.01 0.01 0.01; dur: 400; easing: easeInBack'); setTimeout(() => e.remove(), 450); }); }
+// every 5 hits something happens
+function milestone(t, n, say) {
+  if (n === 5) { setTimeout(() => { act(t, 'dance'); }, 300); return '5 hits! You are good at this!'; }
+  if (n === 10) { fx(t, 'bigsparkles'); SFX.play('boing'); return '10 hits! I am a snow monster now!'; }
+  if (n === 15) { [0, 400, 800].forEach(d => setTimeout(() => fx(t, 'snow'), d)); SFX.play('whoosh'); return '15! A snowstorm!'; }
+  if (n % 10 === 0) { fx(t, 'bigsparkles'); fx(t, 'confetti'); SFX.play('win'); return `${n} hits! You are the snowball champion!`; }
+  return null;
+}
+// sometimes he jumps out of the way
+function dodge(t) {
+  const side = Math.random() < 0.5 ? -1 : 1;
+  anim(t, 'dodge', `property: position; from: 0 0 0; to: ${0.45 * side} 0.15 0; dur: 220; easing: easeOutQuad`);
+  setTimeout(() => anim(t, 'dodge', `property: position; from: ${0.45 * side} 0.15 0; to: 0 0 0; dur: 380; easing: easeInOutQuad`), 900);
+  SFX.play('hop');
+}
 const ballGeo = new T3.SphereGeometry(0.075, 12, 9), ballMat = new T3.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.9, emissive: '#B8D8F0', emissiveIntensity: 0.25 });
 
 function fly(scene, from, to, dur, arc, onLand) {
@@ -122,15 +155,44 @@ function throwBack(scene, t, say) {
     anim(arm, 'wave', 'property: rotation; from: 0 0 -170; to: 0 0 -20; dur: 200; easing: easeInQuad');
     const hand = arm.object3D.localToWorld(new T3.Vector3(0, 0.45, 0));
     SFX.play('throw');
-    fly(scene, hand, new T3.Vector3(0.05, -0.05, -0.45), 450, 0.25, () => { splat(); say('Ha ha! Got you!'); setTimeout(() => anim(arm, 'wave', 'property: rotation; to: 0 0 -60; dur: 300'), 300); });
+    fly(scene, hand, new T3.Vector3(0.05, -0.05, -0.45), 450, 0.25, () => {
+      setTimeout(() => anim(arm, 'wave', 'property: rotation; to: 0 0 -60; dur: 300'), 300);
+      if (!Snowball.on) return;      // the fight was stopped meanwhile
+      splat(); say('Ha ha! Got you!');
+    });
   }, 450);
 }
 function splat() {
   SFX.play('splat');
   const el = document.getElementById('splat');
   el.style.left = (30 + Math.random() * 30) + '%'; el.style.top = (25 + Math.random() * 25) + '%';
+  el.style.opacity = 1; el._rub = 0;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
-  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 3200);
+  clearTimeout(el._t); el._t = setTimeout(() => wipeOff(el, false), 7000);
+  setTimeout(() => { if (el.classList.contains('show')) document.getElementById('say').textContent = 'Rub the snow off the screen!'; }, 1400);
+}
+function wipeOff(el, byHand) {
+  if (!el.classList.contains('show')) return;
+  clearTimeout(el._t); el.classList.remove('show'); el.style.opacity = 0;
+  if (byHand) { SFX.play('sparkle'); document.getElementById('say').textContent = 'Clean! Throw again!'; }
+}
+// rubbing the splat with a finger wipes it away
+function listenWipe() {
+  // any finger moving inside the splat's area wipes it (wherever the touch started)
+  const el = document.getElementById('splat'); let last = null;
+  el.addEventListener('dragstart', e => e.preventDefault());
+  el.addEventListener('pointerdown', e => e.preventDefault());       // no text selection or picture dragging
+  const inside = (x, y) => { const r = el.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; };
+  document.addEventListener('pointermove', e => {
+    if (!el.classList.contains('show') || !(e.buttons || e.pointerType === 'touch') || !inside(e.clientX, e.clientY)) { last = null; return; }
+    if (last) {
+      el._rub += Math.hypot(e.clientX - last[0], e.clientY - last[1]);
+      el.style.opacity = Math.max(0, 1 - el._rub / 700);
+      if (el._rub > 700) wipeOff(el, true); else if (Math.random() < 0.12) SFX.play('throw');
+    }
+    last = [e.clientX, e.clientY];
+  });
+  ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => { last = null; }));
 }
 function throwAt(scene, x, y, say) {
   const now = performance.now(); if (now - Snowball.last < 260 || Snowball.busy) return; Snowball.last = now;
@@ -144,12 +206,22 @@ function throwAt(scene, x, y, say) {
   const to = hit ? hit.point.clone() : rc.ray.at(far * 1.4, new T3.Vector3());
   const from = new T3.Vector3(0.12, -0.55, -0.9).applyMatrix4(cam.matrixWorld);
   SFX.play('throw');
+  // after a few hits he sometimes jumps out of the way (never twice in a row)
+  const dodges = hit && Snowball.score >= 3 && !Snowball.dodged && Math.random() < 0.22;
+  Snowball.dodged = dodges;
+  if (dodges) setTimeout(() => dodge(t), 120);
   fly(scene, from, to, 380, far * 0.08, () => {
+    if (dodges) { SFX.play('whoosh'); say(['Missed me! Ha ha!', 'Too slow!', 'Whoosh! Not me!'][Math.floor(Math.random() * 3)]); return; }
     if (!hit) { SFX.play('whoosh'); return; }
     const ent = hit.object.el || (hit.object.parent && hit.object.parent.el);
     const part = ent && ent.closest ? (ent.closest('.hat') ? 'hat' : ent.closest('.nose') ? 'nose' : 'body') : 'body';
-    say(hitSnowman(t, t.object3D.worldToLocal(hit.point.clone()), part));
-    if (++Snowball.hits >= 3) { Snowball.hits = 0; Snowball.busy = true; setTimeout(() => { throwBack(scene, t, say); setTimeout(() => { Snowball.busy = false; }, 1400); }, 700); }
+    const local = t.object3D.worldToLocal(hit.point.clone());
+    let line = hitSnowman(t, local, part);
+    if (part === 'body') stickSnow(t, local);
+    Snowball.score++; showScore(true);
+    line = milestone(t, Snowball.score, say) || line;
+    say(line);
+    if (++Snowball.hits >= 3) { Snowball.hits = 0; Snowball.busy = true; setTimeout(() => { if (Snowball.on) throwBack(scene, t, say); setTimeout(() => { Snowball.busy = false; }, 1400); }, 700); }
   });
 }
 
@@ -315,6 +387,7 @@ async function startSing(t, btn, say) {
 // ---------- the snowman card's buttons ----------
 function startFun(scene, say) {
   const bar = document.getElementById('controls');
+  listenWipe();
   const talkBtn = bar.querySelector('[data-do="talk"]'), meltBtn = bar.querySelector('[data-do="melt"]'), ballBtn = bar.querySelector('[data-do="snowball"]');
   const toy = () => document.querySelector('#m' + SNOWMAN + ' .toy');
 
@@ -358,8 +431,13 @@ function startFun(scene, say) {
     Snowball.on = !Snowball.on; Snowball.hits = 0;
     document.body.classList.toggle('snowballs', Snowball.on);
     window.tapHook = Snowball.on ? (x, y) => throwAt(scene, x, y, say) : null;
-    say(Snowball.on ? 'Snowball fight! Tap to throw!' : 'Phew! Let\'s be friends again!');
-    SFX.play(Snowball.on ? 'whoosh' : 'hello');
+    if (Snowball.on) { Snowball.score = 0; Snowball.dodged = false; showScore(false); say('Snowball fight! Tap to throw!'); SFX.play('whoosh'); return; }
+    // the end: how many hits, and the record of this iPad
+    const n = Snowball.score, best = record();
+    clearStuck(t); wipeOff(document.getElementById('splat'), false);
+    if (n > best) { localStorage.setItem(REC_KEY, n); fx(t, 'confetti'); SFX.play('win'); say(`You hit me ${n} times! A new record!`); }
+    else if (n) { SFX.play('hello'); say(`You hit me ${n} times! The record is ${best}. Let's be friends again!`); }
+    else { SFX.play('hello'); say('Phew! Let\'s be friends again!'); }
   });
   // ---- the tree card ----
   const tree = () => document.querySelector('#m' + TREE + ' .toy');
