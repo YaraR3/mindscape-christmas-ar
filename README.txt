@@ -20,6 +20,10 @@ What is inside
                pencil = draw an ornament on a round pad, it hangs on the tree; music note = Jingle Bells, the next light
                to tap blinks (the tree turns to show it), then the tree plays the rest; green microphone = sing for up to
                15 s, the lights and star glow with the voice.
+               Gift card 59 (fun.js): pencil = draw your Christmas wish, the next tap opens the gift, the drawing rises
+               out of the box and flies off to Santa; running gift = catch me, each tap near the gift makes it hop away
+               (3-5 times, it also wanders), then it lets itself be caught and opens. Snowman + tree + gift cards seen
+               together = a Christmas party (Jingle Bells, the snowman dances, the lights flash, the gift bounces).
                Demo cards: snowman 63 = melts, then built again ball by ball; tree 47 = each tap
                hangs an ornament, the 8th lights the star, the next tap starts again; gift 59 = shake the iPad (Safari asks
                once for the motion sensor when you press Let's go), tap = opens with a different surprise each time.

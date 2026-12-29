@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Bluro's Colour Magic Gifts</title>
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 <link rel="icon" href="img/bluro-head.png">
 <script src="lib/aframe.min.js"></script>
 <script src="lib/aframe-ar.js"></script>
-<script src="common.js?v=20"></script>
-<script src="colour-magic.js?v=20"></script>
-<script src="paint.js?v=20"></script>
-<script src="fun.js?v=20"></script>
+<script src="common.js?v=21"></script>
+<script src="colour-magic.js?v=21"></script>
+<script src="paint.js?v=21"></script>
+<script src="fun.js?v=21"></script>
 </head>
 <body>
 <div id="start">
@@ -38,6 +38,9 @@
   <button data-do="draw" class="ctx" data-for="tree" aria-label="Draw an ornament"><svg viewBox="0 0 24 24"><path d="M15.5 3.5l5 5L9 20H4v-5z" fill="#FFD23F" stroke="#003471" stroke-width="1.8" stroke-linejoin="round"/><path d="M13 6l5 5" stroke="#003471" stroke-width="1.8"/><path d="M4 15l5 5" stroke="#E8203A" stroke-width="2.4"/></svg></button>
   <button data-do="jingle" class="ctx" data-for="tree" aria-label="Play Jingle Bells"><svg class="i-ball" viewBox="0 0 24 24"><path d="M9 17.5V5.2l10-2.2v11.5" fill="none" stroke="#E8203A" stroke-width="2.6" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="3.2" ry="2.5" fill="#E8203A"/><ellipse cx="16.6" cy="15" rx="3.2" ry="2.5" fill="#E8203A"/></svg><svg class="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#E8203A" stroke-width="3.4" stroke-linecap="round"/></svg></button>
   <button data-do="sing" class="ctx" data-for="tree" aria-label="Sing to the tree"><svg viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#3DBB5A"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" fill="none" stroke="#003471" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <!-- the gift card's own buttons -->
+  <button data-do="wish" class="ctx" data-for="gift" aria-label="Draw your wish"><svg viewBox="0 0 24 24"><path d="M15.5 3.5l5 5L9 20H4v-5z" fill="#FFD23F" stroke="#003471" stroke-width="1.8" stroke-linejoin="round"/><path d="M13 6l5 5" stroke="#003471" stroke-width="1.8"/><path d="M4 15l5 5" stroke="#E8203A" stroke-width="2.4"/></svg></button>
+  <button data-do="catch" class="ctx" data-for="gift" aria-label="Catch the gift"><svg class="i-ball" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="1.5" fill="#009FD6"/><rect x="4" y="7.5" width="16" height="3.5" rx="1" fill="#28C4FF"/><path d="M12 7.5V20" stroke="#fff" stroke-width="2.2"/><path d="M12 7.5c-2-3-5-3-4.5-.8M12 7.5c2-3 5-3 4.5-.8" stroke="#fff" stroke-width="1.8" fill="none"/><path d="M1.5 13h2.5M1 16.5h3M20 13h2.5M20 16.5h3" stroke="#9AA9BA" stroke-width="1.8" stroke-linecap="round"/></svg><svg class="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#E8203A" stroke-width="3.4" stroke-linecap="round"/></svg></button>
   <span class="gap"></span>
   <button data-do="smaller" aria-label="Smaller"><svg viewBox="0 0 24 24"><path d="M6 12h12" stroke="#003471" stroke-width="3" stroke-linecap="round"/></svg></button>
   <button data-do="bigger" aria-label="Bigger"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" stroke="#003471" stroke-width="3" stroke-linecap="round"/></svg></button>
@@ -71,7 +74,7 @@ const DEMO = {
   63: { name: 'Snowman', hello: 'Hooray! A snowman! Try the sun and the snow buttons!', make: () => MODELS.snowman(),
         tap: (t) => t.dataset.melted ? (SFX.play('oops'), 'I am a puddle! Press the snow button to build me.') : act(t) },
   47: { name: 'Christmas tree', hello: 'Hooray! A Christmas tree! Tap it to decorate it, or tap a light!', make: () => MODELS.tree(), tap: (t, x, y) => treeTap(t, x, y) },
-  59: { name: 'Dancing gift', hello: 'Hooray! A gift! Shake the iPad, then tap to open it!', make: () => MODELS.gift('#009FD6', '#FFFFFF'), tap: (t) => openSurprise(t) },
+  59: { name: 'Dancing gift', hello: 'Hooray! A gift! Shake the iPad, tap to open it, or draw your wish!', make: () => MODELS.gift('#009FD6', '#FFFFFF'), tap: (t) => openSurprise(t) },
 };
 
 // ---- Christmas tree card: every tap drops an ornament on the tree; with 8 the star lights up ----
@@ -129,9 +132,11 @@ const SURPRISES = [['teddy', 'A teddy'], ['ball', 'A ball'], ['bigStar', 'A happ
 let lastSurprise = -1;
 function openSurprise(t) {
   if (t.dataset.busy) return null;
+  if (t._wish) return openWish(t, (s) => { document.getElementById('say').textContent = s; });
   let i; do { i = Math.floor(Math.random() * SURPRISES.length); } while (i === lastSurprise);
   lastSurprise = i;
   const s = t.querySelector('.surprise');
+  [...s.object3D.children].forEach(o => { if (o.userData.wish) s.object3D.remove(o); });
   s.innerHTML = `<a-entity soft-lit scale="0.42 0.42 0.42" position="0 -0.15 0">${MODELS[SURPRISES[i][0]]()}</a-entity>`;
   act(t, 'gift');
   return `Ta-da! ${SURPRISES[i][1]} was inside!`;
@@ -213,12 +218,13 @@ startAR(() => CODES.map(id => PAGES[id]
   const ctx = [...document.querySelectorAll('#controls .ctx')];
   setInterval(() => {
     const id = window.PAINTING ? null : inView();
-    const card = { 63: 'snowman', 47: 'tree' }[id] || '';
+    const card = { 63: 'snowman', 47: 'tree', 59: 'gift' }[id] || '';
     ctx.forEach(b => b.classList.toggle('show', b.dataset.for === card));
     document.getElementById('controls').dataset.card = card;
     document.querySelector('#controls [data-do="melt"]').classList.toggle('melted', !!document.querySelector('#m63 .toy').dataset.melted);
     if (id !== null && id !== 63) fun.stop();     // another card in view: the snowball fight ends
     if (id !== null && id !== 47) fun.stopTree(); // and the tree's song or singing
+    if (id !== null && id !== 59) fun.stopGift(); // and the catching game
     if (id === null) { brush.classList.remove('show'); return; }
     const m = document.querySelector('#m' + id + ' .model').object3D, r = scene.canvas.getBoundingClientRect();
     B.setFromObject(m);
@@ -240,7 +246,7 @@ startAR(() => CODES.map(id => PAGES[id]
   document.getElementById('controls').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const what = b.dataset.do;
-    if (['talk', 'melt', 'snowball', 'draw', 'jingle', 'sing'].includes(what)) return;   // handled in fun.js
+    if (['talk', 'melt', 'snowball', 'draw', 'jingle', 'sing', 'wish', 'catch'].includes(what)) return;   // handled in fun.js
     if (what === 'smaller' || what === 'bigger') { setSize(size + (what === 'bigger' ? 0.2 : -0.2)); SFX.play('part', what === 'bigger' ? 4 : 1); return; }
     const id = inView();
     if (id === null) { say.textContent = 'Show me your colouring page first!'; SFX.play('oops'); return; }

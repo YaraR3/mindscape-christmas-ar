@@ -6,6 +6,10 @@
 //   - draw an ornament: a round drawing pad; the drawing hangs on the tree as a real ornament
 //   - every light plays a note when tapped; the music button teaches Jingle Bells (the next light to tap blinks)
 //   - sing: the lights glow with the child's voice (louder = brighter)
+// Round 3 = the gift card (code 59) and all three cards together:
+//   - draw your wish: the next time the gift opens, the drawing rises out of the box, then flies off to Santa
+//   - catch me: the gift hops away when you tap it, until you catch it
+//   - party: snowman, tree and gift cards side by side -> music, the snowman dances, the lights flash, the gift bounces
 // The microphone is opened only while it is needed, and the voice is kept in memory just long enough to play it back.
 
 const SNOWMAN = 63;
@@ -309,16 +313,21 @@ function stopJingle(done) {
   const m = document.querySelector('#m' + TREE + ' .model'); if (m) m.__noSpin = false;
 }
 // a drawing on a round pad becomes a flat ornament with a gold rim, facing out from the tree
-function drawnOrnament(cv, a) {
-  const tex = new T3.CanvasTexture(cv), R = 0.15, grp = new T3.Group();
+function drawnDisc(cv, R, withCap) {
+  const tex = new T3.CanvasTexture(cv), grp = new T3.Group();
   const mat = new T3.MeshStandardMaterial({ map: tex, emissive: '#FFFFFF', emissiveMap: tex, emissiveIntensity: 0.35, roughness: 0.6, side: T3.FrontSide });
   const front = new T3.Mesh(new T3.CircleGeometry(R, 40), mat), back = new T3.Mesh(new T3.CircleGeometry(R, 40), mat);
   back.rotation.y = Math.PI; back.position.z = -0.002;
   const gold = new T3.MeshStandardMaterial({ color: '#F5C542', roughness: 0.35, metalness: 0.2, emissive: '#8A6A10', emissiveIntensity: 0.3 });
-  const rim = new T3.Mesh(new T3.TorusGeometry(R, 0.014, 8, 40), gold);
-  const cap = new T3.Mesh(new T3.CylinderGeometry(0.022, 0.022, 0.03, 12), gold); cap.position.y = R + 0.02;
-  const tilt = new T3.Group(); tilt.rotation.x = -0.3; grp.add(tilt);     // leans back a little, like the tree
-  [front, back, rim, cap].forEach(m => { m.userData.noPaint = true; tilt.add(m); });
+  const rim = new T3.Mesh(new T3.TorusGeometry(R, R * 0.11, 8, 40), gold);
+  const parts = [front, back, rim];
+  if (withCap) { const cap = new T3.Mesh(new T3.CylinderGeometry(R * 0.18, R * 0.18, R * 0.25, 12), gold); cap.position.y = R * 1.15; parts.push(cap); }
+  parts.forEach(m => { m.userData.noPaint = true; grp.add(m); });
+  return grp;
+}
+function drawnOrnament(cv, a) {
+  const grp = new T3.Group(), tilt = new T3.Group(); tilt.rotation.x = -0.3; grp.add(tilt);     // leans back a little, like the tree
+  tilt.add(drawnDisc(cv, 0.15, true));
   grp.rotation.set(0, Math.PI / 2 - a, 0);
   return grp;
 }
@@ -382,6 +391,99 @@ async function startSing(t, btn, say) {
     clearTimeout(Sing.timer); Sing.end = null;
   };
   Sing.timer = setTimeout(() => { if (Sing.end) { Sing.end(); say('What a beautiful song!'); SFX.play('win'); } }, 15000);
+}
+
+// ---------- the gift card ----------
+const GIFT = 59;
+// the wish: rises out of the open box, turns once so everyone sees it, then flies up to Santa
+function openWish(t, say) {
+  const lid = t.querySelector('.lid'), s = t.querySelector('.surprise'), floor = t.querySelector('.floor');
+  t.dataset.busy = '1';
+  s.innerHTML = ''; [...s.object3D.children].forEach(o => { if (o.userData.wish) s.object3D.remove(o); });
+  const card = drawnDisc(t._wish, 0.3, false); card.userData.wish = true; s.object3D.add(card);
+  t._wish = null;
+  anim(lid, 'open', 'property: rotation; from: 0 0 0; to: -115 0 0; dur: 600; easing: easeOutBack');
+  anim(floor, 'glow', 'property: material.emissiveIntensity; from: 0; to: 0.9; dur: 500; delay: 200');
+  s.setAttribute('visible', true);
+  anim(s, 'grow', 'property: scale; from: 0.01 0.01 0.01; to: 1 1 1; dur: 600; delay: 300; easing: easeOutBack');
+  anim(s, 'rise', 'property: position; from: 0 0.25 0; to: 0 1.15 0; dur: 800; delay: 300; easing: easeOutQuad');
+  anim(s, 'spin', 'property: rotation; from: 0 0 0; to: 0 360 0; dur: 2600; delay: 500; easing: easeInOutSine');
+  SFX.play('open'); setTimeout(() => { SFX.play('win'); fx(t, 'confetti'); }, 700);
+  setTimeout(() => {   // off to Santa!
+    say('My wish is flying to Santa!'); SFX.play('jingle');
+    anim(s, 'rise', 'property: position; from: 0 1.15 0; to: 0.4 3.4 -0.6; dur: 1500; easing: easeInQuad');
+    anim(s, 'grow', 'property: scale; from: 1 1 1; to: 0.3 0.3 0.3; dur: 1500; easing: easeInQuad');
+    [0, 350, 700, 1050].forEach(d => setTimeout(() => fx(t, 'sparkles', `${(0.1 * d / 350).toFixed(2)} ${(1.3 + d / 600).toFixed(2)} 0`), d));
+  }, 3300);
+  setTimeout(() => {
+    s.setAttribute('visible', false); s.removeAttribute('animation__rise'); s.removeAttribute('animation__grow'); s.removeAttribute('animation__spin');
+    s.setAttribute('position', '0 0.25 0'); s.setAttribute('scale', '0.01 0.01 0.01'); s.setAttribute('rotation', '0 0 0');
+    s.object3D.remove(card);
+    anim(lid, 'open', 'property: rotation; from: -115 0 0; to: 0 0 0; dur: 500; easing: easeOutQuad');
+    anim(floor, 'glow', 'property: material.emissiveIntensity; from: 0.9; to: 0; dur: 400');
+    delete t.dataset.busy;
+    say('Santa got your wish! Tap the gift for a surprise!');
+  }, 5000);
+  return 'Look! Your wish is inside!';
+}
+
+// catch me: each tap near the gift makes it hop away (3 to 5 times); then it lets itself be caught
+const Catch = { on: false, left: 0, wander: null, moving: false };
+function hopTo(t, x, z, dur = 420) {
+  const p = t.object3D.position, from = p.clone(), t0 = performance.now(); Catch.moving = true;
+  const spin0 = t.object3D.rotation.y;
+  const step = () => {
+    const u = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - u, 2);
+    p.set(from.x + (x - from.x) * e, Math.sin(Math.PI * u) * 0.35, from.z + (z - from.z) * e);
+    t.object3D.rotation.y = spin0 + u * Math.PI * 2;
+    if (u < 1) requestAnimationFrame(step); else { p.y = 0; t.object3D.rotation.y = spin0; Catch.moving = false; }
+  };
+  step();
+}
+function newSpot(t) {
+  const p = t.object3D.position; let x, z, k = 0;
+  do { x = (Math.random() * 2 - 1) * 0.6; z = (Math.random() * 2 - 1) * 0.45; k++; } while (Math.hypot(x - p.x, z - p.z) < 0.4 && k < 20);
+  return [x, z];
+}
+function giftOnScreen(scene, t) {
+  const B = new T3.Box3().setFromObject(t.object3D), r = scene.canvas.getBoundingClientRect(), c = B.getCenter(new T3.Vector3()), top = c.clone(); top.y = B.max.y;
+  c.project(scene.camera); top.project(scene.camera);
+  const sx = r.left + (c.x + 1) / 2 * r.width, sy = r.top + (1 - c.y) / 2 * r.height;
+  return { x: sx, y: sy, rad: Math.max(30, Math.abs(top.y - c.y) / 2 * r.height * 1.6) };
+}
+function catchTap(scene, x, y, say, end) {
+  const mk = document.getElementById('m' + GIFT), t = mk.querySelector('.toy');
+  if (!mk.object3D.visible) { say('Point the iPad at the gift!'); return; }
+  if (Catch.moving) return;
+  const g = giftOnScreen(scene, t);
+  if (Math.hypot(x - g.x, y - g.y) > g.rad) { say('Tap the gift to catch it!'); return; }
+  if (Catch.left > 0) {
+    Catch.left--; const [nx, nz] = newSpot(t); hopTo(t, nx, nz); SFX.play('giggle');
+    say(['Can\'t catch me!', 'Too slow!', 'Over here!', 'Hee hee!', 'Missed me!'][Math.floor(Math.random() * 5)]);
+    return;
+  }
+  // caught!
+  say('You caught me! Here is your surprise!'); SFX.play('win'); fx(t, 'confetti');
+  end(true);
+  setTimeout(() => { const line = openSurprise(t); if (line) say(line); }, 700);
+}
+
+// ---------- the party: all three test cards side by side ----------
+const PARTY_SONG = 'E E E - E E E - E G C D E - - - F F F F F E E E E D D E D - G -'.split(' ');
+function party(say) {
+  const sm = document.querySelector('#m' + SNOWMAN + ' .toy'), tr = document.querySelector('#m' + TREE + ' .toy'), gf = document.querySelector('#m' + GIFT + ' .toy');
+  say('It is a Christmas party!'); [sm, tr, gf].forEach(t => fx(t, 'confetti'));
+  const lights = bulbs(tr), beat = 260;
+  if (!sm.dataset.melted) { act(sm, 'dance'); setTimeout(() => { if (!sm.dataset.busy) act(sm, 'dance'); }, 3000); setTimeout(() => { if (!sm.dataset.busy) act(sm, 'dance'); }, 6000); }
+  PARTY_SONG.forEach((n, k) => setTimeout(() => {
+    if (n !== '-') { chime(n); lights.filter(b => b.note === n).forEach(flash); }
+    if (k % 2 === 0) SFX.tone(n === '-' ? 130 : 196, 0, 0.16, 'triangle', 0.12);       // a little bass on the beat
+    if (k % 2 === 0) anim(gf, 'party', 'property: position; from: 0 0 0; to: 0 0.14 0; dur: 130; dir: alternate; loop: 1; easing: easeOutQuad');
+  }, k * beat));
+  setTimeout(() => {
+    [sm, tr, gf].forEach(t => fx(t, 'bigsparkles')); SFX.play('win'); act(tr, 'tree');
+    say('What a party! Merry Christmas!');
+  }, PARTY_SONG.length * beat + 200);
 }
 
 // ---------- the snowman card's buttons ----------
@@ -463,9 +565,47 @@ function startFun(scene, say) {
     startSing(tree(), singBtn, say);
   });
 
-  // leave snowball mode when the snowman card is no longer the one in view
+  // ---- the gift card ----
+  const gift = () => document.querySelector('#m' + GIFT + ' .toy');
+  const wishBtn = bar.querySelector('[data-do="wish"]'), catchBtn = bar.querySelector('[data-do="catch"]');
+  wishBtn.addEventListener('click', () => {
+    if (Catch.on) endCatch(false);
+    openDrawpad('Draw your Christmas wish!', cv => {
+      if (!cv) { say('Draw your wish first, then press the green tick!'); return; }
+      gift()._wish = cv; act(gift(), 'rattle');
+      say('Your wish is in the gift! Tap the gift to open it!');
+    });
+    say('What would you like for Christmas? Draw it!'); SFX.play('sparkle');
+  });
+  const endCatch = (caught) => {
+    Catch.on = false; clearInterval(Catch.wander); window.tapHook = null;
+    document.body.classList.remove('catching');
+    const t = gift(); setTimeout(() => hopTo(t, 0, 0, 500), caught ? 2000 : 0);
+  };
+  catchBtn.addEventListener('click', () => {
+    if (Catch.on) { endCatch(false); say('OK, I will stay still!'); return; }
+    const t = gift(); if (t.dataset.busy) return;
+    Catch.on = true; Catch.left = 3 + Math.floor(Math.random() * 3);
+    document.body.classList.add('catching');
+    window.tapHook = (x, y) => catchTap(scene, x, y, say, endCatch);
+    // it also wanders around by itself
+    Catch.wander = setInterval(() => { if (!Catch.moving && Math.random() < 0.6) { const [nx, nz] = newSpot(t); hopTo(t, nx, nz, 520); } }, 2300);
+    say('Catch the gift! Tap it!'); SFX.play('giggle');
+  });
+
+  // ---- the party: snowman, tree and gift cards seen together for a moment ----
+  let together = 0, lastParty = -1e9;
+  setInterval(() => {
+    const now = performance.now();
+    const all = [SNOWMAN, TREE, GIFT].every(id => { const mk = document.getElementById('m' + id); return mk && mk.object3D.visible; });
+    const busy = window.PAINTING || Snowball.on || Jingle.on || Sing.end || Catch.on || document.body.classList.contains('drawing');
+    together = all && !busy ? together + 1 : 0;
+    if (together >= 5 && now - lastParty > 25000) { lastParty = now; party(say); }
+  }, 250);
+
   return {
     stop() { if (Snowball.on) ballBtn.click(); }, isOn: () => Snowball.on,
     stopTree() { if (Jingle.on) stopJingle(); if (Sing.end) Sing.end(); },
+    stopGift() { if (Catch.on) endCatch(false); },
   };
 }

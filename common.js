@@ -291,6 +291,7 @@ const SFX = {
       drip: () => { for (let i = 0; i < 6; i++) this.tone(1400 - i * 120, i * 0.38, 0.18, 'sine', 0.18, 500); },
       pop: () => { this.tone(500, 0, 0.12, 'sine', 0.25, 1300); },
       rattle: () => { for (let i = 0; i < 7; i++) { this.noise(i * 0.1, 0.07, 0.4, 2200); this.tone(700 + (i % 2) * 200, i * 0.1, 0.05, 'square', 0.05); } },
+      giggle: () => { [0, 0.09, 0.18, 0.27, 0.36].forEach((t, i) => this.tone(i % 2 ? 900 : 1150, t, 0.08, 'triangle', 0.12, i % 2 ? 1100 : 850)); },
       throw: () => { this.noise(0, 0.22, 0.25, 900); },
       thud: () => { this.noise(0, 0.12, 0.5, 400); this.tone(160, 0, 0.12, 'sine', 0.3, 70); },
       ouch: () => { this.tone(700, 0.05, 0.12, 'square', 0.08, 1000); this.tone(1000, 0.18, 0.18, 'square', 0.08, 500); },

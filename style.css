@@ -76,7 +76,7 @@ body.painting .controls, body.painting #turn { display: none !important; }
 .ptools button.done svg { width: 38px; height: 38px; }
 
 /* test-card buttons: only the card in view shows its own; the general ones step aside */
-.controls[data-card="snowman"] .gen, .controls[data-card="tree"] .gen { display: none; }
+.controls[data-card="snowman"] .gen, .controls[data-card="tree"] .gen, .controls[data-card="gift"] .gen { display: none; }
 .controls button.rec { background: #E8203A; animation: recPulse 0.8s ease-in-out infinite; }
 .controls button.rec svg rect { fill: #fff; }
 @keyframes recPulse { 0%, 100% { box-shadow: 0 0 0 0 #E8203A88; } 50% { box-shadow: 0 0 0 12px #E8203A00; } }
@@ -120,3 +120,8 @@ body.snowballs #sbScore { display: flex; }
 @keyframes sbPop { 0% { transform: scale(1); } 40% { transform: scale(1.6); color: #E8203A; } 100% { transform: scale(1); } }
 
 #splat, #splat * { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
+
+.controls [data-do="catch"] .i-x, body.catching .controls [data-do="catch"] .i-ball { display: none; }
+body.catching .controls [data-do="catch"] .i-x { display: block; }
+body.catching .controls button:not([data-do="catch"]), body.catching #brush { display: none !important; }
+body.catching .controls [data-do="catch"] { box-shadow: 0 0 0 4px #E8203A; }
