@@ -16,13 +16,16 @@ What is inside
                make him wobble; after 3 hits he throws one back and it splats on the screen: rub it off with a finger; the X ends
                it). A counter shows the hits and the record of this iPad; snow sticks on him where he is hit; after 3 hits he
                sometimes jumps out of the way; every 5 hits a surprise (he dances, "snow monster", a snowstorm, champion).
-               Tree card 47 (fun.js): every light plays a note when tapped (red C, gold D, blue E, white F, pink G);
-               pencil = draw an ornament on a round pad, it hangs on the tree; music note = Jingle Bells, the next light
-               to tap blinks (the tree turns to show it), then the tree plays the rest; green microphone = sing for up to
-               15 s, the lights and star glow with the voice.
-               Gift card 59 (fun.js): pencil = draw your Christmas wish, the next tap opens the gift, the drawing rises
-               out of the box and flies off to Santa; running gift = catch me, each tap near the gift makes it hop away
-               (3-5 times, it also wanders), then it lets itself be caught and opens. Snowman + tree + gift cards seen
+               Tree card 47 (fun.js + fun2.js): it has a face (blinks, looks at your finger); a tap tickles it and hangs an
+               ornament, the 8th is golden and the tree dances; pencil = draw an ornament on a round pad, it hangs on the
+               tree; music note = 5 big colour buttons, Jingle Bells: press the blinking colour (the light of that colour
+               blinks on the tree too, a wrong colour goes boing), then the tree plays the rest; star = star catcher:
+               30 s of falling stars, tap them, every 10 light the big star, counter + record of this iPad.
+               Gift card 59 (fun.js + fun2.js): it has eyes and a tongue; pencil = draw your Christmas wish, the next tap
+               opens the gift, the drawing rises out of the box and flies off to Santa; running gift = catch me with a
+               timer (record = fastest), it hops away 3-5 times sticking out its tongue, gets tired, then is caught and
+               opens; 3 gifts = find the real gift: a star goes in the real one, they shuffle (faster each round), tap
+               the real one (counter + record); about 1 surprise in 4 is a jack-in-the-box (Bluro on a spring). Snowman + tree + gift cards seen
                together = a Christmas party (Jingle Bells, the snowman dances, the lights flash, the gift bounces).
                Demo cards: snowman 63 = melts, then built again ball by ball; tree 47 = each tap
                hangs an ornament, the 8th lights the star, the next tap starts again; gift 59 = shake the iPad (Safari asks

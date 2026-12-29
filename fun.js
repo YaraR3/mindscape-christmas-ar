@@ -4,8 +4,8 @@
 //     after 3 hits he throws one back and it splats on the screen
 // Round 2 = the tree card (code 47):
 //   - draw an ornament: a round drawing pad; the drawing hangs on the tree as a real ornament
-//   - every light plays a note when tapped; the music button teaches Jingle Bells (the next light to tap blinks)
-//   - sing: the lights glow with the child's voice (louder = brighter)
+//   - the music button opens 5 big colour buttons: Jingle Bells, the light (and button) to play next blinks
+//   - star catcher (fun2.js); the tree has a face that blinks, looks and giggles (fun2.js)
 // Round 3 = the gift card (code 59) and all three cards together:
 //   - draw your wish: the next time the gift opens, the drawing rises out of the box, then flies off to Santa
 //   - catch me: the gift hops away when you tap it, until you catch it
@@ -83,12 +83,31 @@ function sayItBack(t, buf, done) {
 // ---------- snowballs ----------
 const Snowball = { on: false, hits: 0, busy: false, last: 0, score: 0, dodged: false };
 const REC_KEY = 'mindscape-snowball-record';
-const record = () => +(localStorage.getItem(REC_KEY) || 0);
-function showScore(pop) {
-  document.getElementById('sbN').textContent = Snowball.score;
-  document.getElementById('sbBest').textContent = 'Record ' + Math.max(record(), Snowball.score);
-  if (pop) { const n = document.getElementById('sbN'); n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); }
-}
+// the score in the top right corner, with the record of this iPad; low = smaller is better (a time)
+const Score = {
+  key: null, low: false, unit: '',
+  rec() { return +(localStorage.getItem(this.key) || 0); },
+  start(key, icon, low = false, unit = '') { Object.assign(this, { key, low, unit }); document.getElementById('sbIcon').innerHTML = icon; document.body.classList.add('scoring'); this.show(0); },
+  show(n, pop) {
+    const b = this.rec(), best = this.low ? b : Math.max(b, n);
+    document.getElementById('sbN').textContent = n + this.unit;
+    document.getElementById('sbBest').textContent = best ? 'Record ' + best + this.unit : 'Record -';
+    if (pop) { const e = document.getElementById('sbN'); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+  },
+  end(n) {
+    document.body.classList.remove('scoring');
+    const best = this.rec(), isNew = n > 0 && (!best || (this.low ? n < best : n > best));
+    if (isNew) localStorage.setItem(this.key, n);
+    return { best, isNew };
+  },
+};
+const ICON = {
+  snow: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="#fff" stroke="#2F6FD6" stroke-width="2"/><path d="M7.6 9.6c1.6-1.2 3.4-1.2 5 0" stroke="#7FB8E0" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.8 6.3 6.9.6-5.2 4.6 1.6 6.8L12 17.3l-6.1 3.5 1.6-6.8L2.3 9.4l6.9-.6z" fill="#F5B700" stroke="#B87A00" stroke-width="1.2"/></svg>',
+  gift: '<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="1.5" fill="#009FD6"/><rect x="3" y="7" width="18" height="4" rx="1" fill="#28C4FF"/><path d="M12 7v13" stroke="#fff" stroke-width="2.4"/></svg>',
+  clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5" fill="#fff" stroke="#003471" stroke-width="2"/><path d="M12 8.5V13l3 2" stroke="#E8203A" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M9.5 2.5h5" stroke="#003471" stroke-width="2.2" stroke-linecap="round"/></svg>',
+};
+function showScore(pop) { Score.show(Snowball.score, pop); }
 // a snowball that hits sticks on him, a little white splash, until the fight ends
 function stickSnow(t, local) {
   const stuck = t.querySelectorAll('.stuck'); if (stuck.length >= 24) stuck[0].remove();
@@ -275,6 +294,7 @@ function blinkTarget(scene, t) {
     const d = V.x * V.x + V.y * V.y + (front ? 0 : 10); if (d < bd) { bd = d; best = b; }
   });
   stopBlink();
+  document.querySelectorAll('#keys button').forEach(k => k.classList.toggle('next', k.dataset.note === want));
   Jingle.target = best; if (!best) return;
   turnToFront(t, best);
   best.el._blink = true; let on = false;
@@ -291,22 +311,32 @@ function turnToFront(t, b) {
   const t0 = performance.now(), step = () => { const u = Math.min(1, (performance.now() - t0) / 450); model.rotation.y = r0 + (best - r0) * (1 - Math.pow(1 - u, 3)); if (u < 1) requestAnimationFrame(step); };
   step();
 }
-function stopBlink() { clearInterval(Jingle.timer); if (Jingle.target) { Jingle.target.el._blink = false; glowBulb(Jingle.target, 0.05, 1); } Jingle.target = null; }
+function stopBlink() { document.querySelectorAll('#keys button').forEach(k => k.classList.remove('next')); clearInterval(Jingle.timer); if (Jingle.target) { Jingle.target.el._blink = false; glowBulb(Jingle.target, 0.05, 1); } Jingle.target = null; }
+// a tap on the tree: it giggles (fun2.js) and an ornament drops on it
 function treeTap(t, x, y) {
-  const scene = document.querySelector('a-scene'), b = bulbAt(scene, t, x, y);
-  if (!b) return Jingle.on ? 'Tap the blinking light!' : decorate(t);
-  chime(b.note); flash(b);
-  if (!Jingle.on) return null;
-  if (b.note !== SONG[Jingle.i]) return 'Try the blinking light!';
-  Jingle.i++;
-  if (Jingle.i < SONG.length) { blinkTarget(scene, t); return ['Jingle bells!', 'Jingle bells!', 'Jingle all the way!'][Jingle.i < 3 ? 0 : Jingle.i < 6 ? 1 : 2]; }
-  // the song is played: the tree plays the rest by itself, then everything shines
-  stopBlink();
-  const all = bulbs(t);
-  SONG2.forEach((n, k) => setTimeout(() => { chime(n); all.filter(q => q.note === n).forEach(flash); }, 450 + k * 300));
-  setTimeout(() => { act(t, 'tree'); fx(t, 'bigsparkles'); SFX.play('win'); document.getElementById('say').textContent = 'You played Jingle Bells! Bravo!'; stopJingle(true); }, 450 + SONG2.length * 300 + 200);
-  return 'Oh what fun it is to ride...';
+  if (Jingle.on) return 'Press the big coloured button!';
+  const giggle = window.tickleTree ? tickleTree(t, x) : '';
+  const line = decorate(t);
+  return line ? (giggle ? giggle + ' ' + line : line) : giggle || null;
 }
+// the big colour buttons (like a piano): every light of that colour flashes and plays its note
+function playKey(t, note, say) {
+  chime(note); bulbs(t).filter(b => b.note === note).forEach(flash);
+  if (window.treeSings) treeSings(t);
+  if (!Jingle.on) return;
+  if (note !== SONG[Jingle.i]) {          // wrong colour: a funny boing and the tree shakes
+    SFX.play('boing'); anim(t, 'shake', 'property: rotation; from: 0 0 -6; to: 0 0 6; dur: 90; dir: alternate; loop: 5'); setTimeout(() => anim(t, 'shake', 'property: rotation; to: 0 0 0; dur: 100'), 500);
+    say('Boing! Try the blinking colour!'); return;
+  }
+  Jingle.i++;
+  if (Jingle.i < SONG.length) { blinkTarget(document.querySelector('a-scene'), t); say(['Jingle bells!', 'Jingle bells!', 'Jingle all the way!'][Jingle.i < 3 ? 0 : Jingle.i < 6 ? 1 : 2]); return; }
+  // the song is played: the tree plays the rest by itself, then everything shines
+  stopBlink(); say('Oh what fun it is to ride...');
+  const all = bulbs(t);
+  SONG2.forEach((n, k) => setTimeout(() => { chime(n); all.filter(q => q.note === n).forEach(flash); keyGlow(n); }, 450 + k * 300));
+  setTimeout(() => { act(t, 'dance'); fx(t, 'bigsparkles'); SFX.play('win'); say('You played Jingle Bells! Bravo!'); stopJingle(true); }, 450 + SONG2.length * 300 + 200);
+}
+function keyGlow(note) { const k = document.querySelector(`#keys [data-note="${note}"]`); if (!k) return; k.classList.add('hit'); setTimeout(() => k.classList.remove('hit'), 220); }
 function stopJingle(done) {
   stopBlink(); Jingle.on = false; Jingle.i = 0;
   document.body.classList.remove('jingle');
@@ -357,42 +387,6 @@ function openDrawpad(title, onDone) {
   const close = () => { document.body.classList.remove('drawing'); window.tapHook = null; };
   document.body.classList.add('drawing'); window.tapHook = () => {};   // taps belong to the pad
 }
-// singing: the microphone listens (up to 15 seconds) and the lights follow the voice
-const Sing = { on: false, stream: null, nodes: [], end: null };
-async function startSing(t, btn, say) {
-  SFX.unlock();
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('This iPad has no microphone.'); return; }
-  let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
-  catch (e) { say('I need the microphone to hear you. Ask your teacher!'); return; }
-  const c = SFX.ctx; if (c.state === 'suspended') c.resume();
-  const src = c.createMediaStreamSource(s), an = c.createAnalyser(); an.fftSize = 1024; src.connect(an);
-  Object.assign(Sing, { on: true, stream: s, nodes: [src, an] });
-  btn.classList.add('listen'); say('Sing to the tree! Louder makes it brighter!');
-  const all = bulbs(t), stars = starMeshes(t), keep = stars.map(m => [m.material.color.getHex(), m.material.emissive.getHex(), m.material.emissiveIntensity]);
-  const data = new Float32Array(an.fftSize); let level = 0;
-  const loop = () => {
-    if (!Sing.on) return;
-    an.getFloatTimeDomainData(data);
-    let q = 0; for (let i = 0; i < data.length; i++) q += data[i] * data[i];
-    const v = Math.min(1, Math.sqrt(q / data.length) * 9);
-    level = v > level ? level * 0.5 + v * 0.5 : level * 0.92;      // quick to light, slow to fade
-    const now = performance.now() / 300;
-    all.forEach(b => glowBulb(b, 0.05 + level * 1.7 * (0.65 + 0.35 * Math.sin(now + b.i)), 1 + level * 0.35));
-    stars.forEach(m => { m.material.color.set(level > 0.15 ? '#F5B700' : '#8A8F99'); m.material.emissive.set('#FFB000'); m.material.emissiveIntensity = level * 1.2; });
-    requestAnimationFrame(loop);
-  };
-  loop();
-  Sing.end = () => {
-    Sing.on = false; btn.classList.remove('listen');
-    Sing.nodes.forEach(n => { try { n.disconnect(); } catch (e) {} }); Sing.nodes = [];
-    if (Sing.stream) { Sing.stream.getTracks().forEach(tr => tr.stop()); Sing.stream = null; }
-    all.forEach(b => glowBulb(b, 0.05, 1));
-    stars.forEach((m, k) => { m.material.color.setHex(keep[k][0]); m.material.emissive.setHex(keep[k][1]); m.material.emissiveIntensity = keep[k][2]; });
-    clearTimeout(Sing.timer); Sing.end = null;
-  };
-  Sing.timer = setTimeout(() => { if (Sing.end) { Sing.end(); say('What a beautiful song!'); SFX.play('win'); } }, 15000);
-}
-
 // ---------- the gift card ----------
 const GIFT = 59;
 // the wish: rises out of the open box, turns once so everyone sees it, then flies up to Santa
@@ -456,16 +450,27 @@ function catchTap(scene, x, y, say, end) {
   if (!mk.object3D.visible) { say('Point the iPad at the gift!'); return; }
   if (Catch.moving) return;
   const g = giftOnScreen(scene, t);
+  if (window.giftLooks) giftLooks(t, x < g.x ? -1 : 1);
   if (Math.hypot(x - g.x, y - g.y) > g.rad) { say('Tap the gift to catch it!'); return; }
   if (Catch.left > 0) {
     Catch.left--; const [nx, nz] = newSpot(t); hopTo(t, nx, nz); SFX.play('giggle');
+    if (window.giftTongue) giftTongue(t);
+    if (Catch.left === 0) {         // it gets tired: no more running away
+      clearInterval(Catch.wander);
+      setTimeout(() => { say('Pfff... pfff... I am tired! OK, catch me!'); anim(t, 'pant', 'property: scale; from: 1 1 1; to: 1.04 0.92 1.04; dur: 260; dir: alternate; loop: 8'); SFX.tone(220, 0, 0.3, 'sine', 0.15, 160); SFX.tone(220, 0.55, 0.3, 'sine', 0.15, 160); }, 500);
+      return;
+    }
     say(['Can\'t catch me!', 'Too slow!', 'Over here!', 'Hee hee!', 'Missed me!'][Math.floor(Math.random() * 5)]);
     return;
   }
-  // caught!
-  say('You caught me! Here is your surprise!'); SFX.play('win'); fx(t, 'confetti');
+  // caught! how long did it take?
+  const secs = Math.round((performance.now() - Catch.t0) / 100) / 10;
+  clearInterval(Catch.clock);
+  const { best, isNew } = Score.end(secs);
+  say(isNew ? `Caught in ${secs} seconds! A new record!` : `Caught in ${secs} seconds! The record is ${best} seconds.`);
+  SFX.play('win'); fx(t, 'confetti');
   end(true);
-  setTimeout(() => { const line = openSurprise(t); if (line) say(line); }, 700);
+  setTimeout(() => { const line = openSurprise(t); if (line) setTimeout(() => say(line), 1500); }, 700);
 }
 
 // ---------- the party: all three test cards side by side ----------
@@ -533,19 +538,19 @@ function startFun(scene, say) {
     Snowball.on = !Snowball.on; Snowball.hits = 0;
     document.body.classList.toggle('snowballs', Snowball.on);
     window.tapHook = Snowball.on ? (x, y) => throwAt(scene, x, y, say) : null;
-    if (Snowball.on) { Snowball.score = 0; Snowball.dodged = false; showScore(false); say('Snowball fight! Tap to throw!'); SFX.play('whoosh'); return; }
+    if (Snowball.on) { Snowball.score = 0; Snowball.dodged = false; Score.start(REC_KEY, ICON.snow); say('Snowball fight! Tap to throw!'); SFX.play('whoosh'); return; }
     // the end: how many hits, and the record of this iPad
-    const n = Snowball.score, best = record();
+    const n = Snowball.score, { best, isNew } = Score.end(n);
     clearStuck(t); wipeOff(document.getElementById('splat'), false);
-    if (n > best) { localStorage.setItem(REC_KEY, n); fx(t, 'confetti'); SFX.play('win'); say(`You hit me ${n} times! A new record!`); }
-    else if (n) { SFX.play('hello'); say(`You hit me ${n} times! The record is ${best}. Let's be friends again!`); }
+    if (isNew) { fx(t, 'confetti'); SFX.play('win'); say(`You hit me ${n === 1 ? '1 time' : n + ' times'}! A new record!`); }
+    else if (n) { SFX.play('hello'); say(`You hit me ${n === 1 ? '1 time' : n + ' times'}! The record is ${best}. Let's be friends again!`); }
     else { SFX.play('hello'); say('Phew! Let\'s be friends again!'); }
   });
   // ---- the tree card ----
   const tree = () => document.querySelector('#m' + TREE + ' .toy');
-  const drawBtn = bar.querySelector('[data-do="draw"]'), jingleBtn = bar.querySelector('[data-do="jingle"]'), singBtn = bar.querySelector('[data-do="sing"]');
+  const drawBtn = bar.querySelector('[data-do="draw"]'), jingleBtn = bar.querySelector('[data-do="jingle"]');
   drawBtn.addEventListener('click', () => {
-    if (Jingle.on) stopJingle(); if (Sing.end) Sing.end();
+    if (Jingle.on) stopJingle();
     openDrawpad('Draw your ornament!', cv => {
       if (!cv) { say('Draw something first, then press the green tick!'); return; }
       const line = decorate(tree(), cv); say(line || 'Your ornament is on the tree!');
@@ -553,16 +558,15 @@ function startFun(scene, say) {
     say('Draw with your finger!'); SFX.play('sparkle');
   });
   jingleBtn.addEventListener('click', () => {
-    if (Jingle.on) { stopJingle(); say('Tap a light to play a note!'); return; }
-    if (Sing.end) Sing.end();
+    if (Jingle.on) { stopJingle(); say('Press the colours to play music!'); return; }
+    if (window.stopStars) stopStars(false);
     Jingle.on = true; Jingle.i = 0; document.body.classList.add('jingle');
     const m = document.querySelector('#m' + TREE + ' .model'); m.__noSpin = true;
-    blinkTarget(scene, tree()); say('Tap the blinking light to play Jingle Bells!'); SFX.play('jingle');
+    blinkTarget(scene, tree()); say('Press the big button with the blinking colour!'); SFX.play('jingle');
   });
-  singBtn.addEventListener('click', () => {
-    if (Sing.end) { Sing.end(); say('What a beautiful song!'); return; }
-    if (Jingle.on) stopJingle();
-    startSing(tree(), singBtn, say);
+  document.getElementById('keys').addEventListener('pointerdown', e => {
+    const k = e.target.closest('button[data-note]'); if (!k) return;
+    e.preventDefault(); keyGlow(k.dataset.note); playKey(tree(), k.dataset.note, say);
   });
 
   // ---- the gift card ----
@@ -578,7 +582,8 @@ function startFun(scene, say) {
     say('What would you like for Christmas? Draw it!'); SFX.play('sparkle');
   });
   const endCatch = (caught) => {
-    Catch.on = false; clearInterval(Catch.wander); window.tapHook = null;
+    Catch.on = false; clearInterval(Catch.wander); clearInterval(Catch.clock); window.tapHook = null;
+    if (!caught) document.body.classList.remove('scoring');
     document.body.classList.remove('catching');
     const t = gift(); setTimeout(() => hopTo(t, 0, 0, 500), caught ? 2000 : 0);
   };
@@ -587,6 +592,8 @@ function startFun(scene, say) {
     const t = gift(); if (t.dataset.busy) return;
     Catch.on = true; Catch.left = 3 + Math.floor(Math.random() * 3);
     document.body.classList.add('catching');
+    Score.start('mindscape-catch-record', ICON.clock, true, ' s'); Catch.t0 = performance.now();
+    Catch.clock = setInterval(() => { document.getElementById('sbN').textContent = Math.floor((performance.now() - Catch.t0) / 1000) + ' s'; }, 200);
     window.tapHook = (x, y) => catchTap(scene, x, y, say, endCatch);
     // it also wanders around by itself
     Catch.wander = setInterval(() => { if (!Catch.moving && Math.random() < 0.6) { const [nx, nz] = newSpot(t); hopTo(t, nx, nz, 520); } }, 2300);
@@ -598,14 +605,14 @@ function startFun(scene, say) {
   setInterval(() => {
     const now = performance.now();
     const all = [SNOWMAN, TREE, GIFT].every(id => { const mk = document.getElementById('m' + id); return mk && mk.object3D.visible; });
-    const busy = window.PAINTING || Snowball.on || Jingle.on || Sing.end || Catch.on || document.body.classList.contains('drawing');
+    const busy = window.PAINTING || Snowball.on || Jingle.on || Catch.on || document.body.classList.contains('drawing') || document.body.classList.contains('stars') || document.body.classList.contains('shell');
     together = all && !busy ? together + 1 : 0;
     if (together >= 5 && now - lastParty > 25000) { lastParty = now; party(say); }
   }, 250);
 
   return {
     stop() { if (Snowball.on) ballBtn.click(); }, isOn: () => Snowball.on,
-    stopTree() { if (Jingle.on) stopJingle(); if (Sing.end) Sing.end(); },
+    stopTree() { if (Jingle.on) stopJingle(); if (window.stopStars) stopStars(false); },
     stopGift() { if (Catch.on) endCatch(false); },
   };
 }
