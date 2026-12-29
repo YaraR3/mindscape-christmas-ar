@@ -14,6 +14,10 @@ What is inside
                voice (mic open only while the button is held, voice kept in memory just to play it back); sun/snow = melt
                and build (one button); snowball = snowball fight (taps throw; hits knock the hat off, spin the carrot or
                make him wobble; after 3 hits he throws one back and it splats on the screen; the X ends it).
+               Tree card 47 (fun.js): every light plays a note when tapped (red C, gold D, blue E, white F, pink G);
+               pencil = draw an ornament on a round pad, it hangs on the tree; music note = Jingle Bells, the next light
+               to tap blinks (the tree turns to show it), then the tree plays the rest; green microphone = sing for up to
+               15 s, the lights and star glow with the voice.
                Demo cards: snowman 63 = melts, then built again ball by ball; tree 47 = each tap
                hangs an ornament, the 8th lights the star, the next tap starts again; gift 59 = shake the iPad (Safari asks
                once for the motion sensor when you press Let's go), tap = opens with a different surprise each time.

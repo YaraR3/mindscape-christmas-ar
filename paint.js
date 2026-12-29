@@ -13,7 +13,7 @@ window.PAINTING = false;
 function paintGroups(code, model) {
   const groups = [], byMesh = new Map(), byHex = {};
   const usable = (o) => {
-    if (!o.isMesh || !o.visible || !o.material || !o.material.color || o.material.type !== 'MeshStandardMaterial') return false;
+    if (!o.isMesh || !o.visible || !o.material || !o.material.color || o.material.type !== 'MeshStandardMaterial' || o.userData.noPaint) return false;
     const ent = o.el || (o.parent && o.parent.el);
     if (ent && ent.closest && ent.closest('.surprise')) return false;       // the gift's hidden surprise
     if (ent && ent.classList && ent.classList.contains('glow') && !ent.classList.contains('inner')) return false;   // lights and stars keep shining

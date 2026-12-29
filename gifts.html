@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Bluro's Colour Magic Gifts</title>
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 <link rel="icon" href="img/bluro-head.png">
 <script src="lib/aframe.min.js"></script>
 <script src="lib/aframe-ar.js"></script>
-<script src="common.js?v=18"></script>
-<script src="colour-magic.js?v=18"></script>
-<script src="paint.js?v=18"></script>
-<script src="fun.js?v=18"></script>
+<script src="common.js?v=19"></script>
+<script src="colour-magic.js?v=19"></script>
+<script src="paint.js?v=19"></script>
+<script src="fun.js?v=19"></script>
 </head>
 <body>
 <div id="start">
@@ -31,9 +31,13 @@
   <button data-do="heart" class="gen" aria-label="Love"><svg viewBox="0 0 24 24"><path d="M12 20.5s-8-4.9-8-10.6C4 7 6.1 5 8.5 5c1.6 0 2.8.8 3.5 2 .7-1.2 1.9-2 3.5-2C17.9 5 20 7 20 9.9c0 5.7-8 10.6-8 10.6z" fill="#E8203A"/></svg></button>
   <button data-do="colour" class="gen" aria-label="Read my colours again"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z" fill="#fff" stroke="#003471" stroke-width="1.6"/><circle cx="7.5" cy="11" r="1.6" fill="#E8203A"/><circle cx="10" cy="7" r="1.6" fill="#F5B700"/><circle cx="14.5" cy="7" r="1.6" fill="#3DBB5A"/><circle cx="17" cy="10.5" r="1.6" fill="#009FD6"/></svg></button>
   <!-- the snowman card's own buttons -->
-  <button data-do="talk" class="ctx" aria-label="Hold and talk"><svg viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#E8203A"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" fill="none" stroke="#003471" stroke-width="2" stroke-linecap="round"/></svg></button>
-  <button data-do="melt" class="ctx" aria-label="Melt or build the snowman"><svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="#FFC21A"/><g stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg><svg class="i-snow" viewBox="0 0 24 24"><g stroke="#009FD6" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.5 4.5L12 6.8l2.5-2.3M9.5 19.5L12 17.2l2.5 2.3"/></g></svg></button>
-  <button data-do="snowball" class="ctx" aria-label="Snowball fight"><svg class="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="#D6ECFA" stroke="#2F6FD6" stroke-width="2"/><path d="M7.6 9.6c1.6-1.2 3.4-1.2 5 0M11 15.6c1.6.9 3.3.6 4.6-.5" stroke="#7FB8E0" stroke-width="2" fill="none" stroke-linecap="round"/></svg><svg class="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#E8203A" stroke-width="3.4" stroke-linecap="round"/></svg></button>
+  <button data-do="talk" class="ctx" data-for="snowman" aria-label="Hold and talk"><svg viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#E8203A"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" fill="none" stroke="#003471" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button data-do="melt" class="ctx" data-for="snowman" aria-label="Melt or build the snowman"><svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="#FFC21A"/><g stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg><svg class="i-snow" viewBox="0 0 24 24"><g stroke="#009FD6" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.5 4.5L12 6.8l2.5-2.3M9.5 19.5L12 17.2l2.5 2.3"/></g></svg></button>
+  <button data-do="snowball" class="ctx" data-for="snowman" aria-label="Snowball fight"><svg class="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="#D6ECFA" stroke="#2F6FD6" stroke-width="2"/><path d="M7.6 9.6c1.6-1.2 3.4-1.2 5 0M11 15.6c1.6.9 3.3.6 4.6-.5" stroke="#7FB8E0" stroke-width="2" fill="none" stroke-linecap="round"/></svg><svg class="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#E8203A" stroke-width="3.4" stroke-linecap="round"/></svg></button>
+  <!-- the tree card's own buttons -->
+  <button data-do="draw" class="ctx" data-for="tree" aria-label="Draw an ornament"><svg viewBox="0 0 24 24"><path d="M15.5 3.5l5 5L9 20H4v-5z" fill="#FFD23F" stroke="#003471" stroke-width="1.8" stroke-linejoin="round"/><path d="M13 6l5 5" stroke="#003471" stroke-width="1.8"/><path d="M4 15l5 5" stroke="#E8203A" stroke-width="2.4"/></svg></button>
+  <button data-do="jingle" class="ctx" data-for="tree" aria-label="Play Jingle Bells"><svg class="i-ball" viewBox="0 0 24 24"><path d="M9 17.5V5.2l10-2.2v11.5" fill="none" stroke="#E8203A" stroke-width="2.6" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="3.2" ry="2.5" fill="#E8203A"/><ellipse cx="16.6" cy="15" rx="3.2" ry="2.5" fill="#E8203A"/></svg><svg class="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#E8203A" stroke-width="3.4" stroke-linecap="round"/></svg></button>
+  <button data-do="sing" class="ctx" data-for="tree" aria-label="Sing to the tree"><svg viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#3DBB5A"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" fill="none" stroke="#003471" stroke-width="2" stroke-linecap="round"/></svg></button>
   <span class="gap"></span>
   <button data-do="smaller" aria-label="Smaller"><svg viewBox="0 0 24 24"><path d="M6 12h12" stroke="#003471" stroke-width="3" stroke-linecap="round"/></svg></button>
   <button data-do="bigger" aria-label="Bigger"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" stroke="#003471" stroke-width="3" stroke-linecap="round"/></svg></button>
@@ -41,6 +45,12 @@
 <!-- digital colouring: the brush floats above the toy in view; the palette shows while painting -->
 <button id="brush" class="brush" aria-label="Paint this toy"><svg viewBox="0 0 24 24"><path d="M20.7 3.3c-.9-.9-2.3-.8-3.1.1l-7.4 8.2 2.2 2.2 8.2-7.4c.9-.8 1-2.2.1-3.1z" fill="#8B5A2B"/><path d="M9.3 12.6l2.1 2.1c-.3 2.6-2.4 4.9-6.9 5.6.9-1.2 1-2.3 1.2-3.4.3-2.3 1.6-4 3.6-4.3z" fill="#E8203A"/></svg></button>
 <div id="dim"></div>
+<div id="drawpad"><div class="dp-title" id="dpTitle">Draw your ornament!</div>
+  <canvas id="dpc" width="512" height="512"></canvas>
+  <div class="dp-row"><div id="dpCrayons"></div>
+    <div class="ptools"><button data-dp="clear" aria-label="Start again"><svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V4.5h6V7M7 7l1 13h8l1-13" fill="none" stroke="#003471" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button data-dp="cancel" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#E8203A" stroke-width="3" stroke-linecap="round"/></svg></button>
+      <button data-dp="ok" class="done" aria-label="Done"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div></div>
 <div id="splat"><svg viewBox="0 0 200 180"><path d="M100 18c14 0 18 18 30 16s20-12 30-2-6 22 4 30 26 4 26 18-18 12-18 24 14 22 2 32-24-4-34 4-8 24-24 24-14-18-26-20-22 10-32 0 4-24-6-32-24-4-26-18 16-14 14-26-16-20-4-30 22 2 32-6 18-14 30-14z" fill="#FFFFFF" opacity="0.96"/><path d="M70 70c10-12 30-14 44-6" stroke="#D6ECFA" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="150" cy="40" r="10" fill="#fff"/><circle cx="30" cy="140" r="8" fill="#fff"/></svg><i style="left:32%"></i><i style="left:48%;animation-delay:.3s"></i><i style="left:63%;animation-delay:.15s"></i></div>
 <div id="palette">
   <div id="crayons"></div>
@@ -59,7 +69,7 @@
 const DEMO = {
   63: { name: 'Snowman', hello: 'Hooray! A snowman! Try the sun and the snow buttons!', make: () => MODELS.snowman(),
         tap: (t) => t.dataset.melted ? (SFX.play('oops'), 'I am a puddle! Press the snow button to build me.') : act(t) },
-  47: { name: 'Christmas tree', hello: 'Hooray! A Christmas tree! Tap it to decorate it!', make: () => MODELS.tree(), tap: (t) => decorate(t) },
+  47: { name: 'Christmas tree', hello: 'Hooray! A Christmas tree! Tap it to decorate it, or tap a light!', make: () => MODELS.tree(), tap: (t, x, y) => treeTap(t, x, y) },
   59: { name: 'Dancing gift', hello: 'Hooray! A gift! Shake the iPad, then tap to open it!', make: () => MODELS.gift('#009FD6', '#FFFFFF'), tap: (t) => openSurprise(t) },
 };
 
@@ -78,27 +88,33 @@ function darkStar() {
     starMeshes(t).forEach(m => { m.material.color.set('#8A8F99'); m.material.emissive.set('#000000'); });
   }, 300);
 }
-function decorate(t) {
-  const n = +(t.dataset.orns || 0);
+function decorate(t, drawing) {
   if (t.dataset.busy) return null;
-  if (n >= ORN_SPOTS.length) {     // all done: take them off and start again
-    t.querySelectorAll('.orn').forEach(o => { anim(o, 'grow', 'property: scale; to: 0.01 0.01 0.01; dur: 300; easing: easeInBack'); setTimeout(() => o.remove(), 350); });
-    starMeshes(t).forEach(m => { m.material.color.set('#8A8F99'); m.material.emissive.set('#000000'); });
-    t.dataset.orns = 0; SFX.play('whoosh');
-    return "Let's decorate again!";
+  const n = +(t.dataset.orns || 0); let spot = n;
+  if (n >= ORN_SPOTS.length) {
+    if (!drawing) {     // all done: take them off and start again
+      t.querySelectorAll('.orn').forEach(o => { anim(o, 'grow', 'property: scale; to: 0.01 0.01 0.01; dur: 300; easing: easeInBack'); setTimeout(() => o.remove(), 350); });
+      starMeshes(t).forEach(m => { m.material.color.set('#8A8F99'); m.material.emissive.set('#000000'); });
+      t.dataset.orns = 0; SFX.play('whoosh');
+      return "Let's decorate again!";
+    }
+    const old = t.querySelector('.orn'); spot = +old.dataset.spot; old.remove();   // the tree is full: the drawing takes the oldest place
   }
-  const [y, a] = ORN_SPOTS[n], r = treeRadius(y) + 0.035, x = (Math.cos(a) * r).toFixed(3), z = (Math.sin(a) * r).toFixed(3), c = ORN_COLS[n];
+  const [y, a] = ORN_SPOTS[spot], r = drawing ? treeRadius(Math.max(0.23, y - 0.15)) + 0.05 : treeRadius(y) + 0.035, x = (Math.cos(a) * r).toFixed(3), z = (Math.sin(a) * r).toFixed(3), c = ORN_COLS[spot];
   const e = document.createElement('a-entity');
-  e.className = 'orn';
+  e.className = 'orn'; e.dataset.spot = spot;
   e.setAttribute('position', `${x} ${y + 0.9} ${z}`);
-  e.innerHTML = `<a-sphere radius="0.058" color="${c}" segments-width="14" segments-height="10" material="roughness: 0.35; emissive: ${c}; emissiveIntensity: 0.3"></a-sphere>` +
+  if (drawing) e.object3D.add(drawnOrnament(drawing, a));
+  else e.innerHTML = `<a-sphere radius="0.058" color="${c}" segments-width="14" segments-height="10" material="roughness: 0.35; emissive: ${c}; emissiveIntensity: 0.3"></a-sphere>` +
     `<a-cylinder radius="0.02" height="0.03" position="0 0.062 0" color="#F5C542"></a-cylinder>`;
   t.appendChild(e);
   anim(e, 'drop', `property: position; from: ${x} ${y + 0.9} ${z}; to: ${x} ${y} ${z}; dur: 520; easing: easeInQuad`);
   setTimeout(() => anim(e, 'drop', `property: position; from: ${x} ${y + 0.07} ${z}; to: ${x} ${y} ${z}; dur: 260; easing: easeOutQuad`), 530);
-  SFX.play('part', n % 6);
+  SFX.play('part', spot % 6);
+  if (drawing) fx(t, 'sparkles', `${x} ${y} ${z}`);
+  if (n >= ORN_SPOTS.length) return 'Your ornament is on the tree!';
   t.dataset.orns = n + 1;
-  if (n + 1 < ORN_SPOTS.length) return `${ORN_SPOTS.length - n - 1} more to go!`;
+  if (n + 1 < ORN_SPOTS.length) return drawing ? `Your ornament is on the tree! ${ORN_SPOTS.length - n - 1} more to go!` : `${ORN_SPOTS.length - n - 1} more to go!`;
   setTimeout(() => {           // the 8th: the star lights up and the lights twinkle
     starMeshes(t).forEach(m => { m.material.color.set('#F5B700'); m.material.emissive.set('#FFB000'); m.material.emissiveIntensity = 0.9; });
     act(t, 'tree'); fx(t, 'bigsparkles'); SFX.play('win');
@@ -162,7 +178,7 @@ startAR(() => CODES.map(id => PAGES[id]
       say.textContent = DEMO[id].hello;
       if (Date.now() - last > 2500) { SFX.play('found'); last = Date.now(); }
     });
-    onToyTap(mk, () => { const line = (DEMO[id].tap || ((t) => act(t)))(mk.querySelector('.toy')); if (line) say.textContent = line; });
+    onToyTap(mk, (x, y) => { const line = (DEMO[id].tap || ((t) => act(t)))(mk.querySelector('.toy'), x, y); if (line) say.textContent = line; });
   });
   darkStar();
   const painter = startPaint(scene, text => { say.textContent = text; });
@@ -196,10 +212,12 @@ startAR(() => CODES.map(id => PAGES[id]
   const ctx = [...document.querySelectorAll('#controls .ctx')];
   setInterval(() => {
     const id = window.PAINTING ? null : inView();
-    ctx.forEach(b => b.classList.toggle('show', id === 63));
-    document.getElementById('controls').dataset.card = id === 63 ? 'snowman' : '';
+    const card = { 63: 'snowman', 47: 'tree' }[id] || '';
+    ctx.forEach(b => b.classList.toggle('show', b.dataset.for === card));
+    document.getElementById('controls').dataset.card = card;
     document.querySelector('#controls [data-do="melt"]').classList.toggle('melted', !!document.querySelector('#m63 .toy').dataset.melted);
     if (id !== null && id !== 63) fun.stop();     // another card in view: the snowball fight ends
+    if (id !== null && id !== 47) fun.stopTree(); // and the tree's song or singing
     if (id === null) { brush.classList.remove('show'); return; }
     const m = document.querySelector('#m' + id + ' .model').object3D, r = scene.canvas.getBoundingClientRect();
     B.setFromObject(m);
@@ -221,7 +239,7 @@ startAR(() => CODES.map(id => PAGES[id]
   document.getElementById('controls').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const what = b.dataset.do;
-    if (what === 'talk' || what === 'melt' || what === 'snowball') return;   // handled in fun.js
+    if (['talk', 'melt', 'snowball', 'draw', 'jingle', 'sing'].includes(what)) return;   // handled in fun.js
     if (what === 'smaller' || what === 'bigger') { setSize(size + (what === 'bigger' ? 0.2 : -0.2)); SFX.play('part', what === 'bigger' ? 4 : 1); return; }
     const id = inView();
     if (id === null) { say.textContent = 'Show me your colouring page first!'; SFX.play('oops'); return; }

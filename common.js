@@ -708,7 +708,7 @@ function listenTaps(scene) {
       const sx = r.left + (V.x + 1) / 2 * r.width, sy = r.top + (1 - V.y) / 2 * r.height, d = Math.hypot(sx - x, sy - y);
       if (d < bestD) { bestD = d; best = t; }
     });
-    best.fn();
+    best.fn(x, y);
   };
   document.addEventListener('pointerup', e => {
     if (e.target.closest && e.target.closest('button, .overlay, .hud img.head, #start')) return;

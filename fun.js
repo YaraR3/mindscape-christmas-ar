@@ -2,7 +2,11 @@
 //   - hold the microphone button, talk, let go: the snowman says it again in a squeaky voice, his mouth moving
 //   - snowball mode: every tap throws a snowball; hits knock his hat off, spin his carrot or make him wobble;
 //     after 3 hits he throws one back and it splats on the screen
-// The microphone is opened only while the button is held, and the voice is kept in memory just long enough to play it back.
+// Round 2 = the tree card (code 47):
+//   - draw an ornament: a round drawing pad; the drawing hangs on the tree as a real ornament
+//   - every light plays a note when tapped; the music button teaches Jingle Bells (the next light to tap blinks)
+//   - sing: the lights glow with the child's voice (louder = brighter)
+// The microphone is opened only while it is needed, and the voice is kept in memory just long enough to play it back.
 
 const SNOWMAN = 63;
 const T3 = AFRAME.THREE;
@@ -149,6 +153,165 @@ function throwAt(scene, x, y, say) {
   });
 }
 
+// ---------- the tree card ----------
+const TREE = 47;
+const NOTE_OF = ['C', 'D', 'E', 'F', 'G'];            // light colour (i % 5): red C, gold D, blue E, white F, pink G
+const FREQ = { C: 523.25, D: 587.33, E: 659.25, F: 698.46, G: 783.99 };
+const SONG = 'EEEEEEEGCDE'.split('');                    // Jingle bells, jingle bells, jingle all the way!
+const SONG2 = 'FFFFFEEEEDDEDG'.split('');               // ...the tree plays the rest by itself
+function chime(note) {
+  const c = SFX.ctx; if (!c) return;
+  const f0 = FREQ[note], t = c.currentTime;
+  [[1, 0.3, 1.2], [2, 0.08, 0.7], [3.01, 0.04, 0.4]].forEach(([h, v, d]) => {
+    const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f0 * h; o.connect(g); g.connect(c.destination);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.start(t); o.stop(t + d + 0.05);
+  });
+}
+const bulbs = (t) => [...t.querySelectorAll('.bulb')].map((el, i) => ({ el, i, note: NOTE_OF[i % 5], mesh: el.getObject3D('mesh') })).filter(b => b.mesh);
+function glowBulb(b, v, s = 1) { b.mesh.material.emissiveIntensity = v; b.el.object3D.scale.setScalar(s); }
+function flash(b) { glowBulb(b, 1.7, 1.6); clearTimeout(b.el._f); b.el._f = setTimeout(() => { if (!b.el._blink) glowBulb(b, 0.05, 1); }, 380); }
+// the light nearest the finger, on the side of the tree that faces the iPad
+function bulbAt(scene, t, x, y) {
+  const cam = scene.camera, r = scene.canvas.getBoundingClientRect(), V = new T3.Vector3(), A = new T3.Vector3();
+  // how big a light looks on screen: a finger counts within about 2 lights' width of it
+  const b0 = t.querySelector('.bulb').object3D, P0 = b0.getWorldPosition(new T3.Vector3()), P1 = P0.clone().add(new T3.Vector3(0, 0.045 * t.object3D.getWorldScale(new T3.Vector3()).y, 0));
+  P0.project(cam); P1.project(cam);
+  const lim = Math.max(16, Math.min(60, Math.abs(P1.y - P0.y) / 2 * r.height * 2.4));
+  let best = null, bd = lim;
+  bulbs(t).forEach(b => {
+    b.el.object3D.getWorldPosition(V); const camD = V.length();
+    A.set(0, b.el.object3D.position.y, 0); t.object3D.localToWorld(A);
+    if (camD > A.length() + 0.01) return;                         // behind the tree
+    V.project(cam);
+    const d = Math.hypot(r.left + (V.x + 1) / 2 * r.width - x, r.top + (1 - V.y) / 2 * r.height - y);
+    if (d < bd) { bd = d; best = b; }
+  });
+  return best;
+}
+const Jingle = { on: false, i: 0, target: null, timer: null };
+function blinkTarget(scene, t) {
+  const want = SONG[Jingle.i], cam = scene.camera, V = new T3.Vector3(), A = new T3.Vector3();
+  let best = null, bd = Infinity;
+  bulbs(t).filter(b => b.note === want).forEach(b => {
+    b.el.object3D.getWorldPosition(V); A.set(0, b.el.object3D.position.y, 0); t.object3D.localToWorld(A);
+    const front = V.length() < A.length() + 0.01; V.project(cam);
+    const d = V.x * V.x + V.y * V.y + (front ? 0 : 10); if (d < bd) { bd = d; best = b; }
+  });
+  stopBlink();
+  Jingle.target = best; if (!best) return;
+  turnToFront(t, best);
+  best.el._blink = true; let on = false;
+  Jingle.timer = setInterval(() => { on = !on; glowBulb(best, on ? 1.8 : 0.25, on ? 1.7 : 1.15); }, 280);
+}
+// turn the tree (smoothly) so this light faces the iPad
+function turnToFront(t, b) {
+  const model = t.closest('.model').object3D, V = new T3.Vector3(), A = new T3.Vector3(), r0 = model.rotation.y;
+  const front = () => { model.updateMatrixWorld(true); b.el.object3D.getWorldPosition(V); A.set(0, b.el.object3D.position.y, 0); t.object3D.localToWorld(A); return A.length() - V.length(); };
+  if (front() > 0.08) return;
+  let best = r0, bf = -Infinity;
+  for (let k = 0; k < 24; k++) { model.rotation.y = r0 + k * Math.PI / 12; const f = front(); if (f > bf) { bf = f; best = model.rotation.y; } }
+  model.rotation.y = r0; model.updateMatrixWorld(true);
+  const t0 = performance.now(), step = () => { const u = Math.min(1, (performance.now() - t0) / 450); model.rotation.y = r0 + (best - r0) * (1 - Math.pow(1 - u, 3)); if (u < 1) requestAnimationFrame(step); };
+  step();
+}
+function stopBlink() { clearInterval(Jingle.timer); if (Jingle.target) { Jingle.target.el._blink = false; glowBulb(Jingle.target, 0.05, 1); } Jingle.target = null; }
+function treeTap(t, x, y) {
+  const scene = document.querySelector('a-scene'), b = bulbAt(scene, t, x, y);
+  if (!b) return Jingle.on ? 'Tap the blinking light!' : decorate(t);
+  chime(b.note); flash(b);
+  if (!Jingle.on) return null;
+  if (b.note !== SONG[Jingle.i]) return 'Try the blinking light!';
+  Jingle.i++;
+  if (Jingle.i < SONG.length) { blinkTarget(scene, t); return ['Jingle bells!', 'Jingle bells!', 'Jingle all the way!'][Jingle.i < 3 ? 0 : Jingle.i < 6 ? 1 : 2]; }
+  // the song is played: the tree plays the rest by itself, then everything shines
+  stopBlink();
+  const all = bulbs(t);
+  SONG2.forEach((n, k) => setTimeout(() => { chime(n); all.filter(q => q.note === n).forEach(flash); }, 450 + k * 300));
+  setTimeout(() => { act(t, 'tree'); fx(t, 'bigsparkles'); SFX.play('win'); document.getElementById('say').textContent = 'You played Jingle Bells! Bravo!'; stopJingle(true); }, 450 + SONG2.length * 300 + 200);
+  return 'Oh what fun it is to ride...';
+}
+function stopJingle(done) {
+  stopBlink(); Jingle.on = false; Jingle.i = 0;
+  document.body.classList.remove('jingle');
+  const m = document.querySelector('#m' + TREE + ' .model'); if (m) m.__noSpin = false;
+}
+// a drawing on a round pad becomes a flat ornament with a gold rim, facing out from the tree
+function drawnOrnament(cv, a) {
+  const tex = new T3.CanvasTexture(cv), R = 0.15, grp = new T3.Group();
+  const mat = new T3.MeshStandardMaterial({ map: tex, emissive: '#FFFFFF', emissiveMap: tex, emissiveIntensity: 0.35, roughness: 0.6, side: T3.FrontSide });
+  const front = new T3.Mesh(new T3.CircleGeometry(R, 40), mat), back = new T3.Mesh(new T3.CircleGeometry(R, 40), mat);
+  back.rotation.y = Math.PI; back.position.z = -0.002;
+  const gold = new T3.MeshStandardMaterial({ color: '#F5C542', roughness: 0.35, metalness: 0.2, emissive: '#8A6A10', emissiveIntensity: 0.3 });
+  const rim = new T3.Mesh(new T3.TorusGeometry(R, 0.014, 8, 40), gold);
+  const cap = new T3.Mesh(new T3.CylinderGeometry(0.022, 0.022, 0.03, 12), gold); cap.position.y = R + 0.02;
+  const tilt = new T3.Group(); tilt.rotation.x = -0.3; grp.add(tilt);     // leans back a little, like the tree
+  [front, back, rim, cap].forEach(m => { m.userData.noPaint = true; tilt.add(m); });
+  grp.rotation.set(0, Math.PI / 2 - a, 0);
+  return grp;
+}
+// the drawing pad: crayons, a finger to draw, start again, close, done
+function openDrawpad(title, onDone) {
+  const pad = document.getElementById('drawpad'), cv = document.getElementById('dpc'), g = cv.getContext('2d');
+  document.getElementById('dpTitle').textContent = title;
+  g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, cv.width, cv.height);
+  let col = CRAYONS[0][1], last = null, drew = false;
+  const row = document.getElementById('dpCrayons');
+  row.innerHTML = CRAYONS.filter(c => c[0] !== 'white').concat([['black', '#222222']]).map(([n, c], i) => `<button class="crayon${i ? '' : ' on'}" data-c="${c}" aria-label="${n}" style="background:${c}"></button>`).join('');
+  row.onclick = e => { const b = e.target.closest('.crayon'); if (!b) return; row.querySelectorAll('.crayon').forEach(x => x.classList.toggle('on', x === b)); col = b.dataset.c; SFX.play('part', 2); };
+  const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * cv.width, (e.clientY - r.top) / r.height * cv.height]; };
+  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = at(e); g.fillStyle = col; g.beginPath(); g.arc(last[0], last[1], 9, 0, 7); g.fill(); drew = true; };
+  cv.onpointermove = e => { if (!last) return; const p = at(e); g.strokeStyle = col; g.lineWidth = 18; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); last = p; };
+  cv.onpointerup = cv.onpointercancel = () => { last = null; };
+  pad.onclick = e => {
+    const b = e.target.closest('[data-dp]'); if (!b) return;
+    if (b.dataset.dp === 'clear') { g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, cv.width, cv.height); drew = false; SFX.play('whoosh'); return; }
+    close();
+    if (b.dataset.dp === 'ok') {
+      const copy = document.createElement('canvas'); copy.width = 256; copy.height = 256;
+      copy.getContext('2d').drawImage(cv, 0, 0, 256, 256);
+      onDone(drew ? copy : null);
+    }
+  };
+  const close = () => { document.body.classList.remove('drawing'); window.tapHook = null; };
+  document.body.classList.add('drawing'); window.tapHook = () => {};   // taps belong to the pad
+}
+// singing: the microphone listens (up to 15 seconds) and the lights follow the voice
+const Sing = { on: false, stream: null, nodes: [], end: null };
+async function startSing(t, btn, say) {
+  SFX.unlock();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('This iPad has no microphone.'); return; }
+  let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
+  catch (e) { say('I need the microphone to hear you. Ask your teacher!'); return; }
+  const c = SFX.ctx; if (c.state === 'suspended') c.resume();
+  const src = c.createMediaStreamSource(s), an = c.createAnalyser(); an.fftSize = 1024; src.connect(an);
+  Object.assign(Sing, { on: true, stream: s, nodes: [src, an] });
+  btn.classList.add('listen'); say('Sing to the tree! Louder makes it brighter!');
+  const all = bulbs(t), stars = starMeshes(t), keep = stars.map(m => [m.material.color.getHex(), m.material.emissive.getHex(), m.material.emissiveIntensity]);
+  const data = new Float32Array(an.fftSize); let level = 0;
+  const loop = () => {
+    if (!Sing.on) return;
+    an.getFloatTimeDomainData(data);
+    let q = 0; for (let i = 0; i < data.length; i++) q += data[i] * data[i];
+    const v = Math.min(1, Math.sqrt(q / data.length) * 9);
+    level = v > level ? level * 0.5 + v * 0.5 : level * 0.92;      // quick to light, slow to fade
+    const now = performance.now() / 300;
+    all.forEach(b => glowBulb(b, 0.05 + level * 1.7 * (0.65 + 0.35 * Math.sin(now + b.i)), 1 + level * 0.35));
+    stars.forEach(m => { m.material.color.set(level > 0.15 ? '#F5B700' : '#8A8F99'); m.material.emissive.set('#FFB000'); m.material.emissiveIntensity = level * 1.2; });
+    requestAnimationFrame(loop);
+  };
+  loop();
+  Sing.end = () => {
+    Sing.on = false; btn.classList.remove('listen');
+    Sing.nodes.forEach(n => { try { n.disconnect(); } catch (e) {} }); Sing.nodes = [];
+    if (Sing.stream) { Sing.stream.getTracks().forEach(tr => tr.stop()); Sing.stream = null; }
+    all.forEach(b => glowBulb(b, 0.05, 1));
+    stars.forEach((m, k) => { m.material.color.setHex(keep[k][0]); m.material.emissive.setHex(keep[k][1]); m.material.emissiveIntensity = keep[k][2]; });
+    clearTimeout(Sing.timer); Sing.end = null;
+  };
+  Sing.timer = setTimeout(() => { if (Sing.end) { Sing.end(); say('What a beautiful song!'); SFX.play('win'); } }, 15000);
+}
+
 // ---------- the snowman card's buttons ----------
 function startFun(scene, say) {
   const bar = document.getElementById('controls');
@@ -198,6 +361,33 @@ function startFun(scene, say) {
     say(Snowball.on ? 'Snowball fight! Tap to throw!' : 'Phew! Let\'s be friends again!');
     SFX.play(Snowball.on ? 'whoosh' : 'hello');
   });
+  // ---- the tree card ----
+  const tree = () => document.querySelector('#m' + TREE + ' .toy');
+  const drawBtn = bar.querySelector('[data-do="draw"]'), jingleBtn = bar.querySelector('[data-do="jingle"]'), singBtn = bar.querySelector('[data-do="sing"]');
+  drawBtn.addEventListener('click', () => {
+    if (Jingle.on) stopJingle(); if (Sing.end) Sing.end();
+    openDrawpad('Draw your ornament!', cv => {
+      if (!cv) { say('Draw something first, then press the green tick!'); return; }
+      const line = decorate(tree(), cv); say(line || 'Your ornament is on the tree!');
+    });
+    say('Draw with your finger!'); SFX.play('sparkle');
+  });
+  jingleBtn.addEventListener('click', () => {
+    if (Jingle.on) { stopJingle(); say('Tap a light to play a note!'); return; }
+    if (Sing.end) Sing.end();
+    Jingle.on = true; Jingle.i = 0; document.body.classList.add('jingle');
+    const m = document.querySelector('#m' + TREE + ' .model'); m.__noSpin = true;
+    blinkTarget(scene, tree()); say('Tap the blinking light to play Jingle Bells!'); SFX.play('jingle');
+  });
+  singBtn.addEventListener('click', () => {
+    if (Sing.end) { Sing.end(); say('What a beautiful song!'); return; }
+    if (Jingle.on) stopJingle();
+    startSing(tree(), singBtn, say);
+  });
+
   // leave snowball mode when the snowman card is no longer the one in view
-  return { stop() { if (Snowball.on) ballBtn.click(); }, isOn: () => Snowball.on };
+  return {
+    stop() { if (Snowball.on) ballBtn.click(); }, isOn: () => Snowball.on,
+    stopTree() { if (Jingle.on) stopJingle(); if (Sing.end) Sing.end(); },
+  };
 }
