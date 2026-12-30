@@ -605,7 +605,7 @@ function startFun(scene, say) {
   setInterval(() => {
     const now = performance.now();
     const all = [SNOWMAN, TREE, GIFT].every(id => { const mk = document.getElementById('m' + id); return mk && mk.object3D.visible; });
-    const busy = window.PAINTING || Snowball.on || Jingle.on || Catch.on || document.body.classList.contains('drawing') || document.body.classList.contains('stars') || document.body.classList.contains('shell');
+    const busy = window.PAINTING || window.PAGEGAME || Snowball.on || Jingle.on || Catch.on || document.body.classList.contains('drawing') || document.body.classList.contains('stars') || document.body.classList.contains('shell');
     together = all && !busy ? together + 1 : 0;
     if (together >= 5 && now - lastParty > 25000) { lastParty = now; party(say); }
   }, 250);

@@ -224,10 +224,17 @@ function cmLock(st) {
 
 function cmButton(st, id) {
   CM.log('button ' + st.code + ' ' + id);
+  if (window.PAGEGAME) return;                 // a game is on: the paper buttons wait
+  st.toy._lastTap = performance.now();
   const line = act(st.toy, id === 'star' ? undefined : id === 'note' ? 'dance' : 'love');
   if (line) CM.say(line);
 }
-function cmTap(code) { const st = cmState(code); const line = act(st.toy); if (line) CM.say(line); }
+function cmTap(code) {
+  const st = cmState(code); st.toy._lastTap = performance.now();
+  const own = typeof PAGE_TAP !== 'undefined' && PAGE_TAP[code] ? PAGE_TAP[code](st.toy) : undefined;   // the page's own tap (pages.js)
+  if (own !== undefined) { if (own) CM.say(own); return; }
+  const line = act(st.toy); if (line) CM.say(line);
+}
 function cmRecolour(code) { const st = cmState(code); st.digital = false; cmLook(st, performance.now()); }
 
 function cmFriends(a, b) {
@@ -400,7 +407,7 @@ function startColourMagic(scene, say) {
     });
     // friends: two different pages in view together
     const ready = live.filter(st => st.locked && now - st.seenSince > 1200);
-    if (ready.length >= 2 && !CM.flying && now > CM.friendsNext) cmFriends(ready[0], ready[1]);
+    if (ready.length >= 2 && !CM.flying && !window.PAGEGAME && now > CM.friendsNext) cmFriends(ready[0], ready[1]);
   };
   let last = 0;
   const loop = (t) => { requestAnimationFrame(loop); if (t - last < 100) return; last = t; try { const t0 = performance.now(); step(t); const d = performance.now() - t0; (window.__cmTimes = window.__cmTimes || []).push(d); if (window.__cmTimes.length > 300) window.__cmTimes.shift(); } catch (e) { console.error('colour magic', e); } };
