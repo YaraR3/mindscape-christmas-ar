@@ -579,9 +579,259 @@ PAGE_IDLE[48] = (t, now) => {
 PAGE_TAP[48] = (t) => { if (t.dataset.busy) return null; return undefined; };
 
 // =====================================================================================
+// TEDDY (5): Tickle me! (10 s: tap his tummy as fast as you can, the laugh meter fills)
+// =====================================================================================
+const TK = { on: false, n: 0, t0: 0, full: false };
+const TK_TIME = 10000, TK_REC = 'mindscape-tickle-record', TK_FULL = 30;
+const TK_LINES = [[0, 'Hee hee!'], [6, 'Ha ha, that tickles!'], [12, 'Ha ha ha ha!'], [20, 'HA HA HA! Stop it!'], [26, 'I cannot stop laughing!']];
+PICON.laugh = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#FFD23F" stroke="#B87A00" stroke-width="1.4"/><path d="M7 9.5l2 1-2 1M17 9.5l-2 1 2 1" stroke="#5A3A00" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.8 13.5h10.4a5.2 5.2 0 0 1-10.4 0z" fill="#8B1A1A"/><path d="M9 16.6a4 2 0 0 0 6 0" fill="#FF6F91"/></svg>';
+function tkStart(btn) {
+  const code = 5, t = PG.toy(code);
+  Object.assign(TK, { on: true, n: 0, t0: 0, full: false });
+  TEDDY5.wake(t, true);
+  const game = { stop: (quiet) => tkEnd(quiet) };
+  PG.begin(code, btn, game);
+  Score.start(TK_REC, PICON.laugh); PG.meter(0, PICON.laugh);
+  PG.say('Tickle my tummy! Tap me fast!'); SFX.play('giggle');
+  window.tapHook = (x, y) => tkTap(t, x, y);
+  PG.loop(game, code, (dt, seen, now) => {
+    if (TK.t0 && now - TK.t0 > TK_TIME) { tkEnd(false); return; }
+    // the meter goes down slowly when you stop
+    if (TK.t0 && !TK.full && now - TK.last > 400 && TK.n > 0) { TK.level = Math.max(0, (TK.level || 0) - dt * 4); PG.meter(TK.level / TK_FULL); }
+  });
+}
+function tkTap(t, x, y) {
+  const c = PG.screen(t.querySelector('.body').object3D), u = PG.unitPx(t);
+  if (Math.hypot(c.x - x, c.y - y - u * 0.4) > Math.max(110, u * 0.75)) return;   // near the teddy
+  const now = performance.now(); if (!TK.t0) TK.t0 = now;
+  TK.n++; TK.last = now; TK.level = Math.min(TK_FULL, (TK.level || 0) + 1);
+  Score.show(TK.n, true); PG.meter(TK.level / TK_FULL);
+  const b = t.querySelector('.body'), k = TK.level / TK_FULL;
+  const w = (4 + k * 14).toFixed(0);
+  anim(b, 'wiggle', `property: rotation; from: 0 0 -${w}; to: 0 0 ${w}; dur: 70; dir: alternate; loop: 2`);
+  anim(t.querySelector('.armL'), 'hug', 'property: rotation; from: 0 0 -15; to: 0 0 -60; dur: 90; dir: alternate; loop: 2');
+  anim(t.querySelector('.armR'), 'hug', 'property: rotation; from: 0 0 15; to: 0 0 60; dur: 90; dir: alternate; loop: 2');
+  SFX.tone(700 + k * 600 + Math.random() * 120, 0, 0.09, 'triangle', 0.13, 950 + k * 600);
+  const line = TK_LINES.filter(l => TK.level >= l[0]).pop()[1]; PG.say(line);
+  if (TK.level >= TK_FULL && !TK.full) {
+    TK.full = true; PG.say('HA HA HA! I am rolling on the floor!'); SFX.play('giggle'); setTimeout(() => SFX.play('giggle'), 450);
+    fx(t, 'hearts', '0 0.9 0');
+    anim(t, 'roll', 'property: rotation; from: 0 0 0; to: -60 0 0; dur: 350; dir: alternate; loop: 4; easing: easeInOutSine');
+    setTimeout(() => { anim(t, 'roll', 'property: rotation; to: 0 0 0; dur: 250'); TK.full = false; TK.level = TK_FULL * 0.6; }, 1500);
+  }
+}
+function tkEnd(quiet) {
+  if (!TK.on) return;
+  TK.on = false;
+  const t = PG.toy(5);
+  anim(t, 'roll', 'property: rotation; to: 0 0 0; dur: 250'); anim(t.querySelector('.body'), 'wiggle', 'property: rotation; to: 0 0 0; dur: 200');
+  const { best, isNew } = Score.end(TK.n);
+  PG.finish();
+  if (!quiet) {
+    PG.say('Phew! ' + PG.endLine(TK.n, TK.n === 1 ? 'tickle' : 'tickles', best, isNew) + ' That was fun!');
+    SFX.play(isNew ? 'win' : 'hug'); fx(t, isNew ? 'confetti' : 'hearts', '0 0.9 0');
+  }
+}
+// ---------- teddy details: blinks, falls asleep when nobody plays, wakes up when tapped ----------
+const TEDDY5 = { lids: null, nextBlink: 0, asleep: false, snore: null, zzz: 0,
+  sleep(t) {
+    this.asleep = true; this.lids.blink(0); PG.say('Yawn... I am sleepy... Zzz...');
+    SFX.tone(400, 0, 0.8, 'sine', 0.12, 220);
+    anim(t, 'sleep', 'property: rotation; from: 0 0 -5; to: 0 0 5; dur: 1600; dir: alternate; loop: true; easing: easeInOutSine');
+    this.snore = setInterval(() => { if (!this.asleep || !PG.mk(5).object3D.visible) return; SFX.tone(110, 0, 0.9, 'sawtooth', 0.04, 80); PG.mk(5).object3D.visible && PG.say(['Zzz...', 'Zzz... zzz...', 'Zzz... teddy dreams...'][this.zzz++ % 3]); }, 2600);
+  },
+  wake(t, quiet) {
+    if (!this.asleep) return false;
+    this.asleep = false; clearInterval(this.snore); this.lids && this.lids.open();
+    t.removeAttribute('animation__sleep'); anim(t, 'sleep', 'property: rotation; to: 0 0 0; dur: 200');
+    if (!quiet) { anim(t, 'hop', 'property: position; from: 0 0 0; to: 0 0.2 0; dur: 160; dir: alternate; loop: 2; easing: easeOutQuad'); SFX.play('boing'); }
+    return true;
+  },
+};
+PAGE_TAP[5] = (t) => {
+  if (TEDDY5.wake(t)) return 'Huh?! I was not sleeping! Hee hee!';
+  return undefined;
+};
+PAGE_IDLE[5] = (t, now) => {
+  const body = t.querySelector('.body');
+  if (!TEDDY5.lids && body && body.object3D) TEDDY5.lids = PG.lid(body.object3D, [[-0.075, 0.86, 0.196], [0.075, 0.86, 0.196]], 0.038, 'fur', 5);
+  if (!TEDDY5.lids) return;
+  if (!TEDDY5.asleep && now > TEDDY5.nextBlink) { TEDDY5.nextBlink = now + 2500 + Math.random() * 3000; TEDDY5.lids.blink(); }
+  if (!TEDDY5.asleep && PG.idleOK(5, 20000)) TEDDY5.sleep(t);
+};
+
+// =====================================================================================
+// BALL (10): Keep it up! (tap the ball before it touches the ground)
+// =====================================================================================
+const KU = { on: false, hits: 0, y: 0, vy: 0, x: 0, vx: 0, g: 2.0, R: null, lo: 0.4, hi: 0.4, spin: 0 };
+const KU_REC = 'mindscape-keepup-record', KU_H = 0.85;
+function kuStart(btn) {
+  const code = 10, t = PG.toy(code), b = t.querySelector('.body');
+  const { F, R } = PG.frame(t), sp = PG.span(t, F, R, 0.6, 0, 0.7);
+  Object.assign(KU, { on: true, hits: 0, y: 0, x: 0, vx: 0, g: 2.0, R, lo: Math.min(0.6, sp.lo), hi: Math.min(0.6, sp.hi), spin: 0, over: false });
+  KU.vy = Math.sqrt(2 * KU.g * KU_H);
+  b.removeAttribute('animation__bounce'); b.removeAttribute('animation__roll');
+  const game = { stop: (quiet) => kuEnd(quiet) };
+  PG.begin(code, btn, game);
+  Score.start(KU_REC, ICON.snow.replace('#fff', '#3DDC84'));
+  PG.say('Keep the ball up! Tap it before it touches the ground!'); SFX.play('boing');
+  window.tapHook = (x, y) => kuTap(t, x, y);
+  PG.loop(game, code, (dt) => {
+    if (KU.over) return;
+    KU.vy -= KU.g * dt; KU.y += KU.vy * dt; KU.x += KU.vx * dt;
+    if (KU.x > KU.hi) { KU.x = KU.hi; KU.vx = -Math.abs(KU.vx); } if (KU.x < -KU.lo) { KU.x = -KU.lo; KU.vx = Math.abs(KU.vx); }
+    KU.spin += dt * KU.vx * 8;
+    if (KU.y <= 0 && KU.vy < 0) { KU.y = 0; kuDrop(t); }
+    b.object3D.position.set(KU.R.x * KU.x, KU.y, KU.R.z * KU.x);
+    b.object3D.rotation.z = -KU.spin;
+  });
+}
+function kuTap(t, x, y) {
+  if (KU.over) return;
+  const b = t.querySelector('.body'), c = new AFRAME.THREE.Vector3(0, 0.36, 0); b.object3D.localToWorld(c);
+  const sc = document.querySelector('a-scene'); c.project(sc.camera); const r = sc.canvas.getBoundingClientRect();
+  const sx = r.left + (c.x + 1) / 2 * r.width, sy = r.top + (1 - c.y) / 2 * r.height;
+  if (Math.hypot(sx - x, sy - y) > Math.max(75, PG.unitPx(t) * 0.42)) return;
+  KU.hits++; Score.show(KU.hits, true);
+  KU.g = Math.min(4.5, 2.0 * (1 + KU.hits * 0.06));
+  KU.vy = Math.sqrt(2 * KU.g * KU_H); KU.vx = (Math.random() * 2 - 1) * (0.25 + Math.min(0.35, KU.hits * 0.02));
+  SFX.tone(300 + Math.min(12, KU.hits) * 40, 0, 0.15, 'sine', 0.3, 620);
+  anim(b, 'squash', 'property: scale; from: 1.15 0.85 1.15; to: 1 1 1; dur: 250; easing: easeOutBack');
+  if (KU.hits % 5 === 0) { PG.say(['Super!', 'Wow, keep going!', 'Amazing!', 'You are a champion!'][(KU.hits / 5 - 1) % 4] + ` ${KU.hits} in a row!`); fx(t, 'sparkles', `${(KU.R.x * KU.x).toFixed(2)} ${(KU.y + 0.4).toFixed(2)} ${(KU.R.z * KU.x).toFixed(2)}`); SFX.play('part', 5); }
+  else PG.say(KU.hits + '!');
+}
+function kuDrop(t) {
+  KU.over = true; const b = t.querySelector('.body');
+  anim(b, 'squash', 'property: scale; from: 1.35 0.6 1.35; to: 1 1 1; dur: 600; easing: easeOutElastic');
+  SFX.play('thud'); PG.say('Bounce! It touched the ground!');
+  setTimeout(() => kuEnd(false), 900);
+}
+function kuEnd(quiet) {
+  if (!KU.on) return;
+  KU.on = false;
+  const t = PG.toy(10), b = t.querySelector('.body');
+  b.object3D.position.set(0, 0, 0); b.object3D.rotation.set(0, 0, 0);
+  const { best, isNew } = Score.end(KU.hits);
+  PG.finish();
+  if (!quiet) { PG.say(PG.endLine(KU.hits, KU.hits === 1 ? 'tap' : 'taps', best, isNew) + ' Try again!'); SFX.play(isNew ? 'win' : 'found'); if (isNew) fx(t, 'confetti', '0 0.8 0'); }
+}
+// ---------- ball details: gets dizzy after a spin, and hops by itself now and then ----------
+const BALL10 = { taps: 0, eyes: null, next: 0 };
+function dizzyEyes(t) {
+  const g = PG.group();
+  [-0.1, 0.1].forEach(x => { const e = PG.group(PG.part('sph', '#FFFFFF', 0.07, 0.07, 0.03, 0, 0, 0, 0.5), PG.part('tor', '#1B1B1B', 0.045, 0.045, 0.05, 0, 0, 0.025, 0.1), PG.part('tor', '#1B1B1B', 0.02, 0.02, 0.05, 0, 0, 0.03, 0.1)); e.position.x = x; e.name = 'eye'; g.add(e); });
+  g.add(PG.part('tor', '#7A1E1E', 0.05, 0.035, 0.05, 0, -0.1, 0.02, 0.2));
+  g.visible = false; t.object3D.add(g); return g;
+}
+PAGE_TAP[10] = (t) => {
+  if (t.dataset.busy) return null;
+  if (BALL10.taps++ % 2 === 0) return undefined;     // every other tap: the usual bounce
+  t.dataset.busy = '1';
+  const b = t.querySelector('.body');
+  anim(b, 'spin', 'property: rotation; from: 0 0 0; to: 0 1080 0; dur: 1100; easing: easeInOutCubic'); SFX.play('whoosh');
+  if (!BALL10.eyes) BALL10.eyes = dizzyEyes(t);
+  setTimeout(() => {
+    // on the side of the ball that faces the iPad (also from above)
+    const e = BALL10.eyes, T3 = AFRAME.THREE, cam = new T3.Vector3(), c = new T3.Vector3(0, 0.36, 0);
+    document.querySelector('a-scene').camera.getWorldPosition(cam);
+    const camL = t.object3D.worldToLocal(cam.clone()), dir = camL.sub(c).normalize();
+    e.position.copy(c).addScaledVector(dir, 0.375); e.lookAt(cam); e.visible = true;
+    PG.say('Whoa... I am so dizzy!'); SFX.tone(600, 0, 1.2, 'sine', 0.1, 200);
+    const t0 = performance.now(), wob = (n) => { const k = (n - t0) / 1800; e.children.forEach(c => { if (c.name === 'eye') c.rotation.z = n / 90; }); t.object3D.rotation.z = Math.sin(k * 18) * 0.12 * (1 - k); if (k < 1) requestAnimationFrame(wob); else { t.object3D.rotation.z = 0; e.visible = false; delete t.dataset.busy; } };
+    requestAnimationFrame(wob);
+  }, 1150);
+  return 'Spin, spin, spin!';
+};
+PAGE_IDLE[10] = (t, now) => {
+  if (!PG.idleOK(10, 10000) || now < BALL10.next) return;
+  BALL10.next = now + 12000 + Math.random() * 6000;
+  t.dataset.busy = '1';
+  const b = t.querySelector('.body');
+  anim(b, 'squash', 'property: scale; from: 1 1 1; to: 1.2 0.75 1.2; dur: 350; dir: alternate; loop: 2; easing: easeInOutSine');
+  setTimeout(() => { anim(b, 'bounce', 'property: position; from: 0 0 0; to: 0 0.45 0; dur: 300; dir: alternate; loop: 2; easing: easeOutQuad'); SFX.play('boing'); PG.say('Boing! Play with me!'); }, 700);
+  setTimeout(() => { delete t.dataset.busy; }, 2000);
+};
+
+// =====================================================================================
+// DRUM (17): Copy my rhythm (listen, count, and tap the drum the same way)
+// =====================================================================================
+const RH = { on: false, level: 0, score: 0, phase: '', beats: [], taps: [], timers: [], wait: null };
+const RH_REC = 'mindscape-rhythm-record';
+PICON.drum = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="9" rx="8" ry="3" fill="#fff" stroke="#B87A00" stroke-width="1.4"/><path d="M4 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3V9" fill="#D7263D" stroke="#B87A00" stroke-width="1.4"/><path d="M8 3l3 5M16 3l-3 5" stroke="#8B5A2B" stroke-width="2" stroke-linecap="round"/></svg>';
+const rhLater = (ms, fn) => RH.timers.push(setTimeout(fn, ms));
+function drumHit(t, side, loud = 1) {
+  const s = t.querySelector(side ? '.stickR' : '.stickL'), a = side ? 40 : -40, b = side ? 72 : -72;
+  anim(s, 'hit', `property: rotation; from: 0 0 ${a}; to: 0 0 ${b}; dur: 80; dir: alternate; loop: 2`);
+  anim(t.querySelector('.shell'), 'bump', 'property: scale; from: 1.06 0.92 1.06; to: 1 1 1; dur: 160');
+  SFX.noise(0, 0.12, 0.5 * loud, 420); SFX.tone(120, 0, 0.18, 'sine', 0.4 * loud, 65);
+}
+function rhStart(btn) {
+  const code = 17, t = PG.toy(code);
+  Object.assign(RH, { on: true, level: 0, score: 0, phase: '', beats: [], taps: [], timers: [] });
+  const game = { stop: (quiet) => rhEnd(quiet) };
+  PG.begin(code, btn, game);
+  Score.start(RH_REC, PICON.drum);
+  window.tapHook = (x, y) => rhTap(t);
+  PG.loop(game, code, () => {});
+  rhRound(t);
+}
+function rhRound(t) {
+  RH.level++; RH.phase = 'listen'; RH.taps = [];
+  const n = Math.min(1 + RH.level, 8), gaps = [];
+  for (let i = 1; i < n; i++) gaps.push(RH.level < 3 ? 0.55 : [0.35, 0.7][Math.random() < 0.5 ? 0 : 1]);
+  RH.beats = [0]; gaps.forEach(g => RH.beats.push(RH.beats[RH.beats.length - 1] + g));
+  PG.say(RH.level === 1 ? 'Listen to my drum and count!' : `Level ${RH.level}! Listen and count!`);
+  RH.beats.forEach((b, i) => rhLater(1100 + b * 1000, () => { drumHit(t, i % 2); fx(t, 'partsparkle', '0 0.5 0'); }));
+  rhLater(1100 + RH.beats[RH.beats.length - 1] * 1000 + 700, () => { RH.phase = 'copy'; RH.t0 = 0; PG.say('Your turn! Tap the drum the same way!'); SFX.tone(1200, 0, 0.12, 'sine', 0.1); rhWait(t, 4000); });
+}
+function rhWait(t, ms) { clearTimeout(RH.wait); RH.wait = setTimeout(() => rhCheck(t), ms); }
+function rhTap(t) {
+  if (RH.phase !== 'copy') return;
+  const now = performance.now(); RH.taps.push(now);
+  drumHit(t, RH.taps.length % 2); PG.say(RH.taps.length + '!');
+  if (RH.taps.length > RH.beats.length) { rhCheck(t); return; }
+  rhWait(t, RH.taps.length === RH.beats.length ? 900 : 1500);
+}
+function rhCheck(t) {
+  if (RH.phase !== 'copy') return;
+  RH.phase = 'wait'; clearTimeout(RH.wait);
+  const n = RH.beats.length, m = RH.taps.length;
+  if (m === n) {
+    // the same count: was the rhythm close too? (each gap within half of mine)
+    let good = true;
+    for (let i = 1; i < n; i++) { const mine = (RH.beats[i] - RH.beats[i - 1]) * 1000, yours = RH.taps[i] - RH.taps[i - 1]; if (Math.abs(yours - mine) > mine * 0.5) good = false; }
+    RH.score++; Score.show(RH.score, true);
+    PG.say(good && n > 2 ? `Perfect rhythm! ${n} beats!` : `Yes! ${n} beats!`); SFX.play('win'); fx(t, good && n > 2 ? 'bigsparkles' : 'notes', '0 0.7 0');
+    rhLater(2200, () => rhRound(t));
+  } else {
+    PSFX.bonk();
+    anim(t, 'bonk', 'property: rotation; from: 0 0 -8; to: 0 0 8; dur: 70; dir: alternate; loop: 6'); setTimeout(() => anim(t, 'bonk', 'property: rotation; to: 0 0 0; dur: 80'), 460);
+    PG.say(`Bonk! I played ${n} and you played ${m}.`);
+    rhLater(2600, () => rhEnd(false));
+  }
+}
+function rhEnd(quiet) {
+  if (!RH.on) return;
+  RH.on = false; RH.timers.forEach(clearTimeout); RH.timers = []; clearTimeout(RH.wait); RH.phase = '';
+  const t = PG.toy(17), { best, isNew } = Score.end(RH.score);
+  PG.finish();
+  if (!quiet) { PG.say(PG.endLine(RH.score, RH.score === 1 ? 'rhythm' : 'rhythms', best, isNew) + ' Good drumming!'); SFX.play(isNew ? 'win' : 'found'); if (isNew) fx(t, 'confetti', '0 0.8 0'); }
+}
+// ---------- drum details: now and then the sticks play by themselves ----------
+const DRUM17 = { next: 0 };
+PAGE_IDLE[17] = (t, now) => {
+  if (!PG.idleOK(17, 10000) || now < DRUM17.next) return;
+  DRUM17.next = now + 13000 + Math.random() * 6000;
+  t.dataset.busy = '1';
+  drumHit(t, 0, 0.7); setTimeout(() => drumHit(t, 1, 0.7), 260);
+  setTimeout(() => { SFX.noise(0, 0.5, 0.35, 6000); anim(t, 'hop', 'property: position; from: 0 0 0; to: 0 0.12 0; dur: 150; dir: alternate; loop: 2'); PG.say('Ba-dum-tss! Ha ha!'); }, 520);
+  setTimeout(() => { delete t.dataset.busy; }, 1400);
+};
+
+// =====================================================================================
 // set up: the buttons, the details loop, and the teacher's records reset
 // =====================================================================================
-const PAGE_GAMES = { hotcold: hcStart, memory: memoStart, balloons: balStart };
+const PAGE_GAMES = { hotcold: hcStart, memory: memoStart, balloons: balStart, tickle: tkStart, keepup: kuStart, rhythm: rhStart };
 function startPages(scene, say) {
   PG.say = say;
   document.querySelectorAll('#controls .pg').forEach(btn => btn.addEventListener('click', () => {
