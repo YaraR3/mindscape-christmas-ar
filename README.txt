@@ -31,6 +31,24 @@ What is inside
                hangs an ornament, the 8th lights the star, the next tap starts again; gift 59 = shake the iPad (Safari asks
                once for the motion sensor when you press Let's go), tap = opens with a different surprise each time.
                Only the 8 colouring codes and the demo cards 63, 47, 59 show a toy; any other code shows nothing.
+               Colouring pages (pages.js): each page has its own game button next to the palette (the X stops it), with a
+               counter and a record of this iPad, and funny details when nobody plays:
+                 snowman 42 = Hot or cold? (tap only the cold things; 3 hot ones melt him; 30 s); blinks, "Brrr!" when
+                   tapped, snow lands on his hat until he sneezes it off
+                 gift 48 = What was inside? (remember the toys, find the one that was NOT in the gift; one more toy each
+                   level) and Balloon pop (30 s; gold = 2 points, the grey rain cloud = -1); the lid peeks open with eyes
+                   inside, it hops and says "Open me!"
+                 teddy 5 = Tickle me (10 s, tap his tummy fast, the laugh meter fills); blinks, falls asleep, tap wakes him
+                 ball 10 = Keep it up (tap the ball before it touches the ground); gets dizzy after a spin, hops by itself
+                 drum 17 = Copy my rhythm (listen, count, tap the same number of beats); the sticks play by themselves
+                 train 12 = Stop at the station (5 trains, tap to brake on the yellow line, up to 3 stars each); a driver who
+                   waves, toots now and then
+                 rocket 36 = Fuel and blast off (tap fast for 8 s; more fuel = clouds, space, the Moon, Mars, the stars); an
+                   astronaut looks out of the window, it rumbles
+                 star 21 = Connect the stars (tap 1, 2, 3... for a diamond, a house and a Christmas tree; fastest time);
+                   twinkles, gets sleepy
+               During a game the paper buttons and friends mode wait. Teacher: hold Bluro's head for 3 seconds to clear
+               all the records on this iPad ("All the records are cleared!").
   hunt.html    Find the Lost Magic: treasure hunt with 6 stations and a tree finale
   Printing: Mindscape - Day1_AR_Markers.docx (demo cards, 8 colouring pages, hunt cards). Print at 100%.
   clues/       put photos of your hiding places here (clue1.jpg ... clue6.jpg)

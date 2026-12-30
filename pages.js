@@ -83,6 +83,17 @@ const PAGE_IDLE = {};                     // code -> function(toy, st) for the f
     for (let k = 0; k < 5; k++) { const y = ys(), sp = PG.span(t, F, R, y, d, max); if (!best || sp.lo + sp.hi > best.lo + best.hi) best = { y, ...sp }; if (sp.lo + sp.hi > 1.6) break; }
     return best;
   };
+  // make the whole toy smaller for a game, so every given point (toy coordinates) fits on the screen
+  PG.fitScale = (t, pts, min = 0.35) => {
+    let k = 1; const q = new T.Vector3();
+    for (; k > min; k -= 0.05) if (pts.every(p => PG.onScreen(t, q.set(p[0] * k, p[1] * k, p[2] * k)))) break;
+    PG.scaleTo(t, Math.max(min, k)); return k;
+  };
+  PG.scaleTo = (t, k, ms = 400) => {
+    const o = t.object3D, k0 = o.scale.x, t0 = performance.now();
+    const go = (n) => { const q = Math.min(1, (n - t0) / ms), s = k0 + (k - k0) * q; o.scale.set(s, s, s); if (q < 1) requestAnimationFrame(go); };
+    requestAnimationFrame(go);
+  };
   PG.toy = (code) => document.querySelector('#m' + code + ' .toy');
   PG.mk = (code) => document.getElementById('m' + code);
 
@@ -829,9 +840,370 @@ PAGE_IDLE[17] = (t, now) => {
 };
 
 // =====================================================================================
+// TRAIN (12): Stop at the station (tap to brake; stop the front of the train on the yellow line)
+// =====================================================================================
+const TR = { on: false, n: 0, stars: 0, x: 0, v: 0, a: 0, phase: '', station: null, timers: [], puffT: 0 };
+const TR_REC = 'mindscape-train-record', TR_START = 0.55, TR_STOP = -0.45, TR_TRAINS = 5;
+PICON.train = '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="11" height="7" rx="2" fill="#D7263D"/><rect x="13" y="5" width="7" height="11" rx="1" fill="#1E8A4C"/><rect x="14.5" y="7" width="4" height="3.5" fill="#9FD3F2"/><rect x="5" y="5.5" width="2.5" height="4" fill="#222"/><circle cx="6.5" cy="17.5" r="2.3" fill="#F5B700" stroke="#222" stroke-width="1"/><circle cx="12" cy="17.5" r="2.3" fill="#F5B700" stroke="#222" stroke-width="1"/><circle cx="17.5" cy="17.5" r="2.3" fill="#F5B700" stroke="#222" stroke-width="1"/></svg>';
+const trLater = (ms, fn) => TR.timers.push(setTimeout(fn, ms));
+function trStation(t) {
+  // a platform beside the track (on the side that faces the iPad), a sign, a passenger, and the yellow stop line
+  const side = PG.frame(t).F.z >= 0 ? 1 : -1, front = TR_STOP - 0.5;
+  const g = PG.group(
+    PG.part('box', '#B8BEC6', 0.62, 0.07, 0.2, front - 0.2, 0.035, side * 0.36), PG.part('box', '#F5B700', 0.62, 0.012, 0.025, front - 0.2, 0.072, side * 0.27),
+    PG.part('box', '#FFD23F', 0.035, 0.012, 0.52, front, 0.008, 0, 0.6),
+    PG.part('cyl', '#8A8F99', 0.012, 0.42, 0.012, front - 0.45, 0.28, side * 0.4),
+    PG.part('cyl', '#E8203A', 0.075, 0.015, 0.075, front - 0.45, 0.5, side * 0.4, 0.4, [90, 0, 0]), PG.part('box', '#FFFFFF', 0.09, 0.025, 0.018, front - 0.45, 0.5, side * 0.4, 0.5));
+  const man = PG.group(PG.part('cyl', '#009FD6', 0.04, 0.14, 0.04, 0, 0.07, 0), PG.part('sph', '#F2C9A0', 0.04, 0.04, 0.04, 0, 0.18, 0), PG.part('cyl', '#E8203A', 0.042, 0.03, 0.042, 0, 0.225, 0),
+    PG.part('box', '#6B4A2B', 0.06, 0.05, 0.03, 0.06, 0.04, 0));
+  man.position.set(front - 0.15, 0.07, side * 0.4); man.name = 'man'; g.add(man);
+  t.object3D.add(g); return g;
+}
+function trPuff(t, b) {      // a little puff of smoke from the chimney
+  const p = PG.part('sph', '#EEEEEE', 0.04, 0.04, 0.04, -0.28 + b.object3D.position.x, 0.78, 0, 0.5); t.object3D.add(p);
+  const t0 = performance.now(), go = (n) => { const k = (n - t0) / 900; p.position.y = 0.78 + k * 0.35; p.position.x += 0.002; p.scale.setScalar(0.04 + k * 0.08); if (k < 1) requestAnimationFrame(go); else PG.free(p); };
+  requestAnimationFrame(go);
+}
+function trStart(btn) {
+  const code = 12, t = PG.toy(code), b = t.querySelector('.body');
+  b.removeAttribute('animation__drive');
+  Object.assign(TR, { on: true, n: 0, stars: 0, timers: [], phase: '' });
+  TR.station = trStation(t);
+  const z = PG.frame(t).F.z >= 0 ? 0.4 : -0.4;
+  PG.fitScale(t, [[-1.5, 0.55, z], [-1.5, 0, z], [TR_START + 0.5, 0.8, 0], [TR_START + 0.5, 0, 0]]);
+  const game = { stop: (quiet) => trEnd(quiet) };
+  PG.begin(code, btn, game);
+  Score.start(TR_REC, PICON.train);
+  PG.say('Tap to stop the train at the yellow line!'); SFX.play('choo');
+  window.tapHook = () => trTap();
+  PG.loop(game, code, (dt, seen, now) => {
+    if (TR.phase === 'drive' || TR.phase === 'brake' || TR.phase === 'leave') {
+      if (TR.phase === 'brake') { TR.v = Math.max(0, TR.v - TR.a * dt); if (TR.v === 0) trStopped(t); }
+      TR.x -= TR.v * dt;
+      b.object3D.position.x = TR.x;
+      t.querySelectorAll('.wheel').forEach(w => { w.object3D.rotation.z += TR.v * dt / 0.1; });
+      if (TR.v > 0.05 && now > TR.puffT) { TR.puffT = now + 350; trPuff(t, b); }
+      if (TR.phase === 'drive' && TR.x < TR_STOP - 0.38) { TR.phase = 'wait'; TR.v = 0; PG.say('Oh no! The train went past the station!'); PSFX.wrong(); trLater(1500, () => trNext(t)); }
+      if (TR.phase === 'leave' && TR.x < -1.1) { TR.phase = 'wait'; trNext(t); }
+    }
+  });
+  trNext(t);
+}
+function trNext(t) {
+  if (!TR.on) return;
+  if (TR.n >= TR_TRAINS) { trEnd(false); return; }
+  TR.n++; TR.x = TR_START; TR.v = 0.38 + TR.n * 0.07;
+  t.querySelector('.body').object3D.position.x = TR.x;
+  PG.say(`Train ${TR.n} of ${TR_TRAINS}! Get ready...`); SFX.tone(600, 0, 0.25, 'triangle', 0.15); SFX.tone(750, 0, 0.25, 'triangle', 0.12);
+  trLater(900, () => { TR.phase = 'drive'; PG.say('Tap to STOP at the yellow line!'); });
+}
+function trTap() {
+  if (TR.phase !== 'drive') return;
+  TR.phase = 'brake'; TR.a = TR.v * TR.v / (2 * 0.14);
+  SFX.noise(0, 0.6, 0.35, 5000); SFX.tone(1800, 0, 0.5, 'sine', 0.05, 1500);
+}
+function trStopped(t) {
+  TR.phase = 'wait';
+  const err = Math.abs(TR.x - TR_STOP), early = TR.x > TR_STOP;
+  const st = err < 0.05 ? 3 : err < 0.12 ? 2 : err < 0.25 ? 1 : 0;
+  TR.stars += st; Score.show(TR.stars, true);
+  const man = TR.station.getObjectByName('man');
+  if (st === 3) { PG.say('PERFECT stop! 3 stars!'); SFX.play('win'); fx(t, 'bigsparkles', `${TR_STOP - 0.5} 0.5 0`); }
+  else if (st === 2) { PG.say('Good stop! 2 stars!'); SFX.play('found'); }
+  else if (st === 1) { PG.say(early ? 'A little too early! 1 star.' : 'A little too far! 1 star.'); SFX.play('part', 2); }
+  else { PG.say(early ? 'Too early! Try to stop at the line.' : 'Too far! Brake a bit sooner.'); PSFX.wrong(); }
+  if (st > 0) {     // the passenger hops on
+    const t0 = performance.now(), p0 = man.position.clone(), go = (n) => { const k = Math.min(1, (n - t0) / 700); man.position.y = p0.y + Math.sin(k * Math.PI) * 0.2; man.position.z = p0.z * (1 - k * 0.6); man.scale.setScalar(1 - k * 0.9); if (k < 1) requestAnimationFrame(go); };
+    trLater(500, () => requestAnimationFrame(go));
+  }
+  trLater(1800, () => {
+    SFX.play('choo'); TR.phase = 'leave'; TR.v = 0.9;
+    man.position.set(TR_STOP - 0.65, 0.07, man.position.z / (st > 0 ? 0.4 : 1)); man.scale.setScalar(1);
+  });
+}
+function trEnd(quiet) {
+  if (!TR.on) return;
+  TR.on = false; TR.timers.forEach(clearTimeout); TR.timers = []; TR.phase = '';
+  const t = PG.toy(12);
+  t.querySelector('.body').object3D.position.x = 0; PG.free(TR.station); TR.station = null; PG.scaleTo(t, 1);
+  const { best, isNew } = Score.end(TR.stars);
+  PG.finish();
+  if (!quiet) { PG.say('All trains are home! ' + PG.endLine(TR.stars, TR.stars === 1 ? 'star' : 'stars', best, isNew)); SFX.play(isNew ? 'win' : 'found'); if (isNew) fx(t, 'confetti', '0 0.8 0'); }
+}
+// ---------- train details: a driver who waves, and a toot now and then ----------
+const TRAIN12 = { driver: null, next: 0, taps: 0 };
+function trDriver(t) {
+  const body = t.querySelector('.body').object3D, g = PG.group();
+  [1, -1].forEach(s => {
+    const d = PG.group(PG.part('sph', '#F2C9A0', 0.05, 0.05, 0.05, 0, 0, 0), PG.part('cyl', '#1E4FA0', 0.052, 0.035, 0.052, 0, 0.04, 0), PG.part('box', '#1E4FA0', 0.06, 0.01, 0.04, -0.03, 0.025, 0),
+      PG.part('sph', '#222222', 0.008, 0.008, 0.008, -0.045, 0.01, s * 0.022), PG.part('sph', '#222222', 0.008, 0.008, 0.008, -0.045, 0.01, -s * 0.022));
+    d.position.set(0.28, 0.54, s * 0.215);
+    const hand = PG.part('sph', '#F2C9A0', 0.022, 0.022, 0.022, 0.2, 0.6, s * 0.24); hand.name = 'hand'; hand.visible = false;
+    g.add(d); g.add(hand);
+  });
+  body.add(g); return g;
+}
+PAGE_TAP[12] = (t) => {
+  if (t.dataset.busy) return null;
+  if (!TRAIN12.driver) TRAIN12.driver = trDriver(t);
+  if (TRAIN12.taps++ % 2 === 0) return undefined;
+  t.dataset.busy = '1';
+  const hands = TRAIN12.driver.children.filter(c => c.name === 'hand'); hands.forEach(h => { h.visible = true; });
+  const t0 = performance.now(), go = (n) => { const k = (n - t0) / 1400; hands.forEach(h => { h.position.y = 0.6 + Math.abs(Math.sin(k * 14)) * 0.05; }); if (k < 1) requestAnimationFrame(go); else { hands.forEach(h => { h.visible = false; }); delete t.dataset.busy; } };
+  requestAnimationFrame(go); SFX.play('hello');
+  return 'Hello! I am the train driver!';
+};
+PAGE_IDLE[12] = (t, now) => {
+  if (!TRAIN12.driver && t.querySelector('.body').object3D) TRAIN12.driver = trDriver(t);
+  if (!PG.idleOK(12, 10000) || now < TRAIN12.next) return;
+  TRAIN12.next = now + 13000 + Math.random() * 6000;
+  t.dataset.busy = '1';
+  const b = t.querySelector('.body');
+  SFX.tone(587, 0, 0.35, 'triangle', 0.18); SFX.tone(740, 0, 0.35, 'triangle', 0.14); SFX.tone(587, 0.45, 0.6, 'triangle', 0.18); SFX.tone(740, 0.45, 0.6, 'triangle', 0.14);
+  [0, 300, 600].forEach(d => setTimeout(() => trPuff(t, b), d));
+  anim(b, 'chug', 'property: rotation; from: 0 0 -2; to: 0 0 2; dur: 120; dir: alternate; loop: 6');
+  PG.say('Toot toot! All aboard!');
+  setTimeout(() => { anim(b, 'chug', 'property: rotation; to: 0 0 0; dur: 100'); delete t.dataset.busy; }, 1300);
+};
+
+// =====================================================================================
+// ROCKET (36): Fuel and blast off (tap fast for 8 s; more fuel = higher)
+// =====================================================================================
+const RK = { on: false, fuel: 0, t0: 0, phase: '', timers: [], dest: null };
+const RK_REC = 'mindscape-rocket-record', RK_TIME = 8000, RK_FULL = 40;
+const RK_GO = [[0, 'the clouds', 'clouds'], [8, 'space', 'space'], [16, 'the Moon', 'moon'], [26, 'Mars', 'mars'], [34, 'the stars', 'stars']];
+PICON.fuel = '<svg viewBox="0 0 24 24"><path d="M7 4h7l3 3v13H7z" fill="#E8203A" stroke="#7A1010" stroke-width="1.4" stroke-linejoin="round"/><rect x="9" y="9" width="6" height="7" rx="1" fill="#FFD23F"/><path d="M14 4l3 3" stroke="#7A1010" stroke-width="1.4"/></svg>';
+const rkLater = (ms, fn) => RK.timers.push(setTimeout(fn, ms));
+function rkDest(kind) {
+  if (kind === 'clouds') return PG.group(PG.part('sph', '#FFFFFF', 0.13, 0.09, 0.1, -0.1, 0, 0, 0.6), PG.part('sph', '#FFFFFF', 0.16, 0.12, 0.12, 0.06, 0.05, 0, 0.6), PG.part('sph', '#FFFFFF', 0.12, 0.08, 0.1, 0.2, -0.01, 0, 0.6));
+  if (kind === 'moon') return PG.group(PG.part('sph', '#E8E2C8', 0.2, 0.2, 0.2, 0, 0, 0, 0.5), PG.part('sph', '#BDB59A', 0.045, 0.045, 0.02, -0.07, 0.06, 0.19), PG.part('sph', '#BDB59A', 0.03, 0.03, 0.015, 0.08, -0.05, 0.19), PG.part('sph', '#BDB59A', 0.035, 0.035, 0.02, 0.02, -0.11, 0.17));
+  if (kind === 'mars') return PG.group(PG.part('sph', '#D9542B', 0.18, 0.18, 0.18, 0, 0, 0, 0.45), PG.part('sph', '#A63A1A', 0.05, 0.03, 0.02, -0.05, 0.05, 0.17), PG.part('sph', '#FFFFFF', 0.06, 0.02, 0.06, 0, 0.17, 0, 0.5));
+  const g = PG.group(); for (let i = 0; i < 7; i++) { const s = PG.star(i % 2 ? '#FFFFFF' : '#FFD23F', 0.05 + Math.random() * 0.04, 0.9); s.position.set((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.4, 0); g.add(s); }
+  if (kind === 'space') g.add(PG.part('sph', '#28C4FF', 0.08, 0.08, 0.08, 0.25, 0.15, 0, 0.5));
+  return g;
+}
+function rkStart(btn) {
+  const code = 36, t = PG.toy(code), b = t.querySelector('.body');
+  b.removeAttribute('animation__fly');
+  Object.assign(RK, { on: true, fuel: 0, t0: 0, phase: 'fuel', timers: [], dest: null });
+  const game = { stop: (quiet) => rkEnd(quiet) };
+  PG.begin(code, btn, game);
+  Score.start(RK_REC, PICON.fuel); PG.meter(0, PICON.fuel);
+  PG.say('Fill up the fuel! Tap the rocket as fast as you can!'); SFX.tone(200, 0, 0.4, 'sawtooth', 0.06, 300);
+  window.tapHook = () => rkTap(t);
+  const fl = t.querySelector('.flame');
+  PG.loop(game, code, (dt, seen, now) => {
+    if (RK.phase === 'fuel') {
+      const k = RK.fuel / RK_FULL;
+      b.object3D.rotation.z = (Math.random() - 0.5) * 0.06 * k; b.object3D.position.x = (Math.random() - 0.5) * 0.02 * k;
+      fl.object3D.scale.set(1 + k * 0.6, 1 + k * 1.5 + Math.random() * 0.3, 1 + k * 0.6);
+      if (RK.t0 && now - RK.t0 > RK_TIME) rkCount(t);
+    }
+  });
+}
+function rkTap(t) {
+  if (RK.phase !== 'fuel') return;
+  if (!RK.t0) RK.t0 = performance.now();
+  RK.fuel++; Score.show(RK.fuel, true); PG.meter(RK.fuel / RK_FULL);
+  SFX.tone(300 + Math.min(RK.fuel, 40) * 15, 0, 0.08, 'square', 0.06);
+  if (RK.fuel % 8 === 0) PG.say(['More fuel!', 'Keep tapping!', 'Faster, faster!', 'Almost full!', 'Wow, so much fuel!'][Math.min(4, RK.fuel / 8 - 1)]);
+}
+function rkCount(t) {
+  RK.phase = 'count';
+  const b = t.querySelector('.body'); b.object3D.rotation.z = 0; b.object3D.position.x = 0;
+  ['3...', '2...', '1...'].forEach((s, i) => rkLater(i * 900, () => { PG.say(s); PSFX.beep(false); }));
+  rkLater(2700, () => rkFly(t));
+}
+function rkFly(t) {
+  RK.phase = 'fly';
+  const b = t.querySelector('.body'), fl = t.querySelector('.flame');
+  const dest = RK_GO.filter(d => RK.fuel >= d[0]).pop();
+  PG.say('BLAST OFF!'); SFX.play('whoosh'); PSFX.beep(true);
+  // as high as the fuel takes it, but the rocket stays on the screen
+  let H = 0.5 + RK.fuel * 0.06; const top = new AFRAME.THREE.Vector3();
+  while (H > 0.5 && !PG.onScreen(t, top.set(0, 1.25 + H, 0), 0.02, 0.1, 1)) H -= 0.05;
+  const t0 = performance.now(), up = 1800;
+  const go = (n) => {
+    if (!RK.on) return;
+    const k = Math.min(1, (n - t0) / up), e = k * k * (3 - 2 * k);
+    b.object3D.position.y = H * e; b.object3D.rotation.z = Math.sin(n / 40) * 0.02;
+    fl.object3D.scale.set(1.8, 3.5 + Math.random(), 1.8);
+    if (k < 1) requestAnimationFrame(go);
+    else {
+      // there: show where it went
+      const { R, face } = PG.frame(t), g = rkDest(dest[2]); g.rotation.y = face;
+      g.position.copy(R).multiplyScalar(0.5).setY(0.75 + H); g.scale.setScalar(0.01); t.object3D.add(g); RK.dest = g;
+      const t1 = performance.now(), grow = (m) => { const q = Math.min(1, (m - t1) / 500); g.scale.setScalar(0.01 + q); if (q < 1) requestAnimationFrame(grow); };
+      requestAnimationFrame(grow);
+      PG.say(`You reached ${dest[1]}! ${RK.fuel} taps of fuel!`); SFX.play('win'); fx(t, 'bigsparkles', `0 ${(1.3 + H).toFixed(2)} 0`);
+      rkLater(2600, () => rkLand(t, H));
+    }
+  };
+  requestAnimationFrame(go);
+}
+function rkLand(t, H) {
+  const b = t.querySelector('.body'), fl = t.querySelector('.flame'), t0 = performance.now();
+  PG.free(RK.dest); RK.dest = null; PG.say('Coming back down... gently!');
+  const go = (n) => {
+    if (!RK.on) return;
+    const k = Math.min(1, (n - t0) / 2500); b.object3D.position.y = H * (1 - k * (2 - k)); fl.object3D.scale.set(1.2, 1.5 + Math.random() * 0.5, 1.2);
+    if (k < 1) requestAnimationFrame(go); else { fl.object3D.scale.set(1, 1, 1); SFX.play('thud'); rkEnd(false); }
+  };
+  requestAnimationFrame(go);
+}
+function rkEnd(quiet) {
+  if (!RK.on) return;
+  RK.on = false; RK.timers.forEach(clearTimeout); RK.timers = []; RK.phase = '';
+  const t = PG.toy(36), b = t.querySelector('.body');
+  b.object3D.position.set(0, 0, 0); b.object3D.rotation.set(0, 0, 0); t.querySelector('.flame').object3D.scale.set(1, 1, 1); PG.free(RK.dest); RK.dest = null;
+  const { best, isNew } = Score.end(RK.fuel);
+  PG.finish();
+  if (!quiet) { PG.say('Landed! ' + PG.endLine(RK.fuel, 'taps of fuel', best, isNew)); if (isNew) { SFX.play('win'); fx(t, 'confetti', '0 1 0'); } }
+}
+// ---------- rocket details: an astronaut looks out of the window; the rocket rumbles now and then ----------
+const ROCKET36 = { eyes: null, next: 0, nextBlink: 0 };
+function rkEyes(t) {
+  const body = t.querySelector('.body').object3D, g = PG.group();
+  [-0.026, 0.026].forEach(x => { const e = PG.group(PG.part('sph', '#FFFFFF', 0.02, 0.022, 0.01, 0, 0, 0, 0.6)); const p = PG.part('sph', '#1B1B1B', 0.01, 0.011, 0.006, 0, 0, 0.008, 0.1); p.name = 'pupil'; e.add(p); e.position.x = x; g.add(e); });
+  g.position.set(0, 0.6, 0.18); body.add(g); return g;
+}
+PAGE_IDLE[36] = (t, now) => {
+  if (!ROCKET36.eyes && t.querySelector('.body').object3D) ROCKET36.eyes = rkEyes(t);
+  const e = ROCKET36.eyes;
+  if (e && now > ROCKET36.nextBlink) {
+    ROCKET36.nextBlink = now + 2000 + Math.random() * 2500;
+    e.children.forEach(c => { c.scale.y = 0.15; }); setTimeout(() => e.children.forEach(c => { c.scale.y = 1; }), 130);
+    const dx = (Math.random() - 0.5) * 0.012; e.children.forEach(c => { c.getObjectByName('pupil').position.x = dx; });
+  }
+  if (!PG.idleOK(36, 10000) || now < ROCKET36.next) return;
+  ROCKET36.next = now + 13000 + Math.random() * 6000;
+  t.dataset.busy = '1';
+  const b = t.querySelector('.body'), fl = t.querySelector('.flame');
+  SFX.noise(0, 1.2, 0.3, 300); SFX.tone(60, 0, 1.2, 'sawtooth', 0.08, 90);
+  anim(b, 'rumble', 'property: rotation; from: 0 0 -2; to: 0 0 2; dur: 50; dir: alternate; loop: 20');
+  anim(fl, 'fire', 'property: scale; from: 1 1 1; to: 1.4 2.4 1.4; dur: 120; dir: alternate; loop: 8');
+  PG.say('Rumble, rumble! Can I fly now?');
+  setTimeout(() => { anim(b, 'rumble', 'property: rotation; to: 0 0 0; dur: 80'); delete t.dataset.busy; }, 1200);
+};
+
+// =====================================================================================
+// STAR (21): Connect the stars (tap 1, 2, 3... to draw a shape; 3 shapes, as fast as you can)
+// =====================================================================================
+const CS = { on: false, shape: 0, next: 0, dots: [], lines: [], t0: 0, clock: null, timers: [], basis: null };
+const CS_REC = 'mindscape-connect-record';
+const CS_SHAPES = [
+  { name: 'a diamond', pts: [[0, 1], [0.75, 0], [0, -1], [-0.75, 0]] },
+  { name: 'a house', pts: [[-0.75, -0.9], [0.75, -0.9], [0.75, 0.2], [0, 1], [-0.75, 0.2]] },
+  { name: 'a Christmas tree', pts: [[0, 1], [0.8, -0.55], [0.2, -0.55], [0.2, -1], [-0.2, -1], [-0.2, -0.55], [-0.8, -0.55]] },
+];
+const CS_TEX = {};
+function csTex(n, done) {
+  const k = n + (done ? 'd' : ''); if (CS_TEX[k]) return CS_TEX[k];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 26 : 60; x.lineTo(64 + Math.cos(a) * r, 68 + Math.sin(a) * r); } x.closePath();
+  x.fillStyle = done ? '#FFD23F' : '#FFFFFF'; x.fill(); x.lineWidth = 7; x.strokeStyle = done ? '#B87A00' : '#003471'; x.stroke();
+  x.fillStyle = '#003471'; x.font = 'bold 50px Arial Black, Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 64, 74);
+  const tx = new AFRAME.THREE.CanvasTexture(c); return (CS_TEX[k] = tx);
+}
+function csBasis(t) {      // a flat sheet in front of the star, upright on the screen
+  const T3 = AFRAME.THREE, cam = document.querySelector('a-scene').camera, q = new T3.Quaternion(), cq = new T3.Quaternion();
+  t.object3D.getWorldQuaternion(q); q.invert(); cam.getWorldQuaternion(cq);
+  const ax = (x, y, z) => new T3.Vector3(x, y, z).applyQuaternion(cq).applyQuaternion(q).normalize();
+  const R = ax(1, 0, 0), U = ax(0, 1, 0), D = ax(0, 0, 1);
+  // in the middle of the screen, at the star's distance (so the shape has the most room)
+  const w = new T3.Vector3(0, 0.55, 0); t.object3D.localToWorld(w); w.project(cam); w.x = 0; w.y = 0.02; w.unproject(cam); t.object3D.worldToLocal(w);
+  return { C: w.addScaledVector(D, 0.45), U, R };
+}
+function csShape(t) {
+  CS.dots.forEach(PG.free); CS.lines.forEach(PG.free); CS.dots = []; CS.lines = []; CS.next = 1;
+  const sh = CS_SHAPES[CS.shape], B = CS.basis = csBasis(t), q = new AFRAME.THREE.Vector3();
+  let S = 0.75;     // as big as the screen allows
+  for (; S > 0.22; S -= 0.04) if (sh.pts.every(([x, y]) => PG.onScreen(t, q.copy(B.C).addScaledVector(B.R, x * (S + 0.06)).addScaledVector(B.U, y * (S + 0.06))))) break;
+  sh.pts.forEach(([x, y], i) => {
+    const sp = new AFRAME.THREE.Sprite(new AFRAME.THREE.SpriteMaterial({ map: csTex(i + 1), depthTest: false, transparent: true }));
+    sp.position.copy(B.C).addScaledVector(B.R, x * S).addScaledVector(B.U, y * S); sp.scale.setScalar(0.17 * Math.max(0.6, S / 0.6)); sp.userData.base = 0.17 * Math.max(0.6, S / 0.6); sp.renderOrder = 20;
+    sp.userData.n = i + 1; t.object3D.add(sp); CS.dots.push(sp);
+  });
+  PG.say(CS.shape === 0 ? 'Tap the stars in order: 1, 2, 3...' : `Shape ${CS.shape + 1}! Start with number 1!`);
+}
+function csLine(t, a, b) {
+  const T3 = AFRAME.THREE, d = b.position.clone().sub(a.position), m = PG.part('cyl', '#FFD23F', 0.014, d.length(), 0.014, 0, 0, 0, 0.9);
+  m.position.copy(a.position).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new T3.Vector3(0, 1, 0), d.clone().normalize());
+  m.material = m.material.clone(); m.material.depthTest = false; m.renderOrder = 19;
+  t.object3D.add(m); CS.lines.push(m);
+}
+function csStart(btn) {
+  const code = 21, t = PG.toy(code);
+  STAR21.wake(t, true);
+  Object.assign(CS, { on: true, shape: 0, timers: [], t0: performance.now() });
+  const game = { stop: (quiet) => csEnd(quiet) };
+  PG.begin(code, btn, game);
+  Score.start(CS_REC, ICON.clock, true, ' s');
+  CS.clock = setInterval(() => { document.getElementById('sbN').textContent = Math.floor((performance.now() - CS.t0) / 1000) + ' s'; }, 250);
+  window.tapHook = (x, y) => csTap(t, x, y);
+  PG.loop(game, code, (dt, seen, now) => { CS.dots.forEach(d => { if (d.userData.n === CS.next) d.scale.setScalar(d.userData.base * (1 + Math.abs(Math.sin(now / 250)) * 0.3)); }); });
+  csShape(t);
+}
+function csTap(t, x, y) {
+  if (!CS.dots.length || CS.next > CS.dots.length) return;
+  const d = PG.pick(CS.dots, x, y, Math.max(55, PG.unitPx(t) * 0.12)); if (!d) return;
+  if (d.userData.n !== CS.next) {
+    PSFX.bonk(); PG.say(`Oops! Find number ${CS.next}!`);
+    const s0 = d.position.clone(), t0 = performance.now(), go = (n) => { const k = (n - t0) / 400; d.position.copy(s0).addScaledVector(CS.basis.R, Math.sin(k * 25) * 0.02 * (1 - Math.min(1, k))); if (k < 1) requestAnimationFrame(go); else d.position.copy(s0); };
+    requestAnimationFrame(go); return;
+  }
+  d.material.map = csTex(d.userData.n, true); d.scale.setScalar(d.userData.base);
+  SFX.play('part', Math.min(5, CS.next - 1));
+  if (CS.next > 1) csLine(t, CS.dots[CS.next - 2], d);
+  CS.next++;
+  if (CS.next > CS.dots.length) {
+    csLine(t, d, CS.dots[0]);
+    const sh = CS_SHAPES[CS.shape];
+    PG.say(`It is ${sh.name}! Well done!`); SFX.play('win'); fx(t, 'bigsparkles', '0 0.6 0');
+    anim(t.querySelector('.body'), 'spin', 'property: rotation; from: 0 0 0; to: 0 360 0; dur: 1200; easing: easeInOutCubic');
+    CS.shape++;
+    CS.timers.push(setTimeout(() => { if (!CS.on) return; if (CS.shape >= CS_SHAPES.length) csEnd(false); else csShape(t); }, 2200));
+  } else PG.say(`${CS.next - 1}! Now ${CS.next}!`);
+}
+function csEnd(quiet) {
+  if (!CS.on) return;
+  CS.on = false; clearInterval(CS.clock); CS.timers.forEach(clearTimeout); CS.timers = [];
+  CS.dots.forEach(PG.free); CS.lines.forEach(PG.free); CS.dots = []; CS.lines = [];
+  const t = PG.toy(21), done = CS.shape >= CS_SHAPES.length, secs = Math.max(1, Math.round((performance.now() - CS.t0) / 1000));
+  const { best, isNew } = Score.end(done ? secs : 0);
+  PG.finish();
+  if (!quiet && done) { PG.say('All 3 shapes! ' + (isNew ? `${secs} seconds: a new record!` : `${secs} seconds!` + (best ? ` Record: ${best} s` : ''))); SFX.play(isNew ? 'win' : 'found'); fx(t, 'confetti', '0 0.9 0'); }
+}
+// ---------- star details: twinkles now and then, gets sleepy when nobody plays ----------
+const STAR21 = { lids: null, next: 0, nextBlink: 0, asleep: false, zzz: null,
+  wake(t, quiet) {
+    if (!this.asleep) return false;
+    this.asleep = false; clearInterval(this.zzz); this.lids && this.lids.open();
+    t.querySelector('.body').removeAttribute('animation__sleep'); anim(t.querySelector('.body'), 'sleep', 'property: rotation; to: 0 0 0; dur: 200');
+    if (!quiet) { fx(t, 'bigsparkles', '0 0.6 0'); SFX.play('twinkle'); }
+    return true;
+  },
+};
+PAGE_TAP[21] = (t) => STAR21.wake(t) ? 'Twinkle, twinkle! I am awake!' : undefined;
+PAGE_IDLE[21] = (t, now) => {
+  const body = t.querySelector('.body');
+  if (!STAR21.lids && body && body.object3D) STAR21.lids = PG.lid(body.object3D, [[-0.09, 0.06, 0.088], [0.09, 0.06, 0.088]], 0.042, 'star', 21);
+  if (!STAR21.lids) return;
+  if (!STAR21.asleep && now > STAR21.nextBlink) { STAR21.nextBlink = now + 2500 + Math.random() * 3000; STAR21.lids.blink(); }
+  if (STAR21.asleep || !PG.idleOK(21, 8000)) return;
+  if (PG.idleOK(21, 25000)) {
+    STAR21.asleep = true; STAR21.lids.blink(0); PG.say('Yawn... stars sleep in the day... Zzz...'); SFX.tone(500, 0, 0.8, 'sine', 0.1, 250);
+    anim(body, 'sleep', 'property: rotation; from: 0 0 -8; to: 0 0 8; dur: 1800; dir: alternate; loop: true; easing: easeInOutSine');
+    STAR21.zzz = setInterval(() => { if (STAR21.asleep && PG.mk(21).object3D.visible) PG.say(Math.random() < 0.5 ? 'Zzz...' : 'Zzz... zzz...'); }, 3000);
+    return;
+  }
+  if (now > STAR21.next) { STAR21.next = now + 8000 + Math.random() * 4000; fx(t, 'partsparkle', '0 0.6 0'); SFX.tone(2093, 0, 0.3, 'sine', 0.06); SFX.tone(2637, 0.15, 0.3, 'sine', 0.05); }
+};
+
+// =====================================================================================
 // set up: the buttons, the details loop, and the teacher's records reset
 // =====================================================================================
-const PAGE_GAMES = { hotcold: hcStart, memory: memoStart, balloons: balStart, tickle: tkStart, keepup: kuStart, rhythm: rhStart };
+const PAGE_GAMES = { hotcold: hcStart, memory: memoStart, balloons: balStart, tickle: tkStart, keepup: kuStart, rhythm: rhStart, station: trStart, launch: rkStart, connect: csStart };
 function startPages(scene, say) {
   PG.say = say;
   document.querySelectorAll('#controls .pg').forEach(btn => btn.addEventListener('click', () => {
